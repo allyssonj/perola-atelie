@@ -34,7 +34,7 @@ consultada a cada visita.
 | -------------- | ----------------------------------------- | ------------------------- |
 | Linguagem      | Go                                        | —                         |
 | Banco de dados | PostgreSQL 19                             | `postgres:19-alpine`      |
-| Cache e filas  | Valkey 9 (compatível com o protocolo Redis) | `valkey/valkey:9-alpine` |
+| Cache e limites | Valkey 9 (compatível com o protocolo Redis) | `valkey/valkey:9-alpine` |
 
 O plano detalhado (stack, modelo de dados, autenticação, permissões e fases)
 está em [`plano-backend-admin.md`](./plano-backend-admin.md).
