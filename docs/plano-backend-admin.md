@@ -1,0 +1,892 @@
+# Plano — backend em Go e painel administrativo
+
+Plano de implementação do `apps/api` (Go) e do painel administrativo da Pérola
+Ateliê. **Nada daqui está implementado ainda.** Versões de bibliotecas
+conferidas em 09/12/2026.
+
+Sumário:
+
+1. [Escopo](#1-escopo)
+2. [Decisões para confirmar](#2-decisões-para-confirmar)
+3. [Pontos de atenção](#3-pontos-de-atenção)
+4. [Arquitetura](#4-arquitetura)
+5. [Stack do backend](#5-stack-do-backend)
+6. [Estrutura do `apps/api`](#6-estrutura-do-appsapi)
+7. [Convenções da API](#7-convenções-da-api)
+8. [Modelo de dados](#8-modelo-de-dados)
+9. [Autenticação e segurança](#9-autenticação-e-segurança)
+10. [Roles e permissions](#10-roles-e-permissions)
+11. [Módulos](#11-módulos)
+12. [Painel (`apps/admin`)](#12-painel-appsadmin)
+13. [Testes e qualidade](#13-testes-e-qualidade)
+14. [Ambiente local, CI e deploy](#14-ambiente-local-ci-e-deploy)
+15. [LGPD](#15-lgpd)
+16. [Fases de implementação](#16-fases-de-implementação)
+17. [Fora do escopo](#17-fora-do-escopo)
+
+---
+
+## 1. Escopo
+
+Entra neste plano:
+
+- API pública que a landing já espera: receber o formulário de contato e listar
+  produtos (contrato em [`api-contrato.md`](./api-contrato.md)).
+- Login sem cadastro público, "esqueci minha senha", 2FA, senhas em Argon2id.
+- Usuários criados só pelo painel. Roles (label, slug, status) e permissions.
+  Seed do **super admin** e da role **admin**.
+- Uma permission para cada página e cada ação; permissions atribuídas a roles e
+  roles atribuídas a usuários.
+- Usuários, roles e permissions visíveis apenas para o super admin.
+- Dashboard.
+- Produtos com controle de estoque opcional e atributos personalizados.
+- Fornecedores.
+- Entradas e saídas de estoque.
+- Mensagens do formulário de contato (leitura e tratamento).
+- Páginas padronizadas: busca, filtros por página, data table, paginação,
+  páginas próprias de adicionar/editar/detalhes, exclusão com confirmação.
+
+Não entra (ver [seção 17](#17-fora-do-escopo)): pedidos/vendas, pagamento (PIX),
+NFC-e, frete, área do cliente.
+
+---
+
+## 2. Decisões para confirmar
+
+Cada linha já tem uma recomendação. Se nada for dito, a implementação segue a
+coluna "Recomendado".
+
+| #  | Decisão | Recomendado | Alternativa | Por quê |
+| -- | ------- | ----------- | ----------- | ------- |
+| 1  | Onde fica o painel | App Next.js separado, `apps/admin` | Rotas `/admin` dentro do `apps/web` | A landing é estática, pública e indexável; o painel é dinâmico, autenticado e `noindex`. Separar isola deploy, cabeçalhos de segurança e bundle. Custo: extrair tokens/componentes para `packages/ui`. |
+| 2  | E-mail transacional | Interface `Mailer` via SMTP; Mailpit em desenvolvimento | SDK de um provedor específico | "Esqueci minha senha" e convite **dependem** de e-mail. Falta escolher o provedor de produção (é serviço externo, possivelmente pago). |
+| 3  | Fotos dos produtos | Armazenamento compatível com S3 | Disco do servidor | S3 sobrevive a troca de servidor e serve por CDN. Disco é mais simples, mas prende o deploy a uma máquina. |
+| 4  | Hospedagem | Uma VPS com Docker Compose + Caddy (TLS), backup diário do banco | PaaS gerenciado | Menor custo fixo. Precisa de alguém da equipe cuidando de atualização e backup. |
+| 5  | 2FA obrigatório | Obrigatório para o super admin; nas demais roles, ligado por um campo da role (`require2fa`) | Opcional para todos | Conta que gerencia tudo não pode depender só de senha. |
+| 6  | Atributos e estoque | Produto com **variações** (ex.: Rosa/15 cm), estoque por variação | Atributos só descritivos, estoque por produto | Estoque por cor é o caso real do ateliê. Produto sem variação continua simples (uma variação padrão, escondida na tela). |
+| 7  | Insumos (barbante, xícara) | Cadastrados como produto **não publicado** | Módulo separado de insumos | Reaproveita estoque e fornecedores sem criar outro cadastro. |
+| 8  | Kit (sousplat + xícara) | Produto próprio, com estoque próprio | Kit como composição que baixa o estoque dos itens | Composição é um módulo à parte; fica para depois. |
+| 9  | Roles por usuário | Várias (N:N); permissões efetivas = união | Uma role por usuário | Evita criar role nova para cada combinação. |
+| 10 | Saídas por venda | Lançadas manualmente (motivo "venda") | Esperar o módulo de pedidos | Não há pedidos neste escopo. |
+| 11 | Domínios | `painel.<domínio>` para o painel; API sem endereço público | API pública em `api.<domínio>` | Só os servidores do Next falam com a API; menos superfície de ataque. |
+
+---
+
+## 3. Pontos de atenção
+
+Coisas do pedido que precisam de ajuste para não virar problema:
+
+1. **"Excluir" não vale para movimentação de estoque.** Entrada/saída é
+   histórico contábil: apagar ou editar quantidade quebra o saldo e a
+   auditoria. No lugar de excluir, a ação é **estornar** (gera a movimentação
+   inversa, com confirmação). Editar só altera observações.
+2. **Permissions não são criadas pela tela.** Uma permission só tem efeito se o
+   código a verifica. O catálogo fica no código e é sincronizado com o banco; a
+   página de permissions é de consulta (lista e detalhes).
+3. **O super admin precisa de saída de emergência.** Se a única conta
+   super admin perder senha e 2FA, o e-mail pode não bastar. Haverá um comando
+   de terminal no servidor (`api admin reset-access`) para isso. Além disso, o
+   sistema impede excluir ou desativar o último super admin ativo.
+4. **Senha inicial do seed não vai para o repositório** (que é público). O seed
+   lê o e-mail de variável de ambiente e cria a conta como convite pendente ou
+   com senha aleatória mostrada uma única vez no terminal, com troca obrigatória
+   no primeiro acesso.
+5. **Argon2id consome memória de propósito.** Com 64 MiB por verificação, 20
+   logins simultâneos usam 1,3 GB. A API limita verificações em paralelo
+   (semáforo) e tem rate limit no login.
+6. **Sem módulo de vendas, o dashboard não mostra faturamento.** Ele mostra
+   mensagens, catálogo e estoque. O estoque só fica correto se as saídas forem
+   lançadas.
+7. **Tudo direto na `main`, sem PR.** Um commit quebrado chega na `main` na
+   hora. Mitigação: CI em todo push e `make check` local antes do push. Antes
+   de produção, vale voltar a usar branches e PR.
+8. **Fotos tiradas no celular carregam localização (EXIF).** O upload
+   regrava a imagem removendo metadados.
+
+---
+
+## 4. Arquitetura
+
+```
+                       ┌──────────────────┐
+ visitante ──────────► │ apps/web (Next)  │ ─┐
+                       │ landing pública  │  │   rede privada
+                       └──────────────────┘  │  X-Internal-Token
+                                             ├────────────────► ┌───────────────┐ ──► PostgreSQL 19
+                       ┌──────────────────┐  │                  │ apps/api (Go) │ ──► Valkey 9
+ equipe ─────────────► │ apps/admin (Next)│ ─┘                  └───────────────┘ ──► S3 / SMTP
+                       │ painel           │
+                       └──────────────────┘
+```
+
+- O **navegador nunca chama a API Go**. Os dois apps Next falam com ela pelo
+  servidor (Server Components, Server Actions, Route Handlers). Sem CORS, sem
+  token no JavaScript do navegador.
+- Toda chamada à API leva `X-Internal-Token` (segredo compartilhado, comparado
+  em tempo constante). Só com ele a API confia no `X-Forwarded-For` para saber
+  o IP real (rate limit e auditoria).
+- A sessão do painel é um token opaco guardado em cookie `HttpOnly` pelo
+  `apps/admin`, repassado à API como `Authorization: Bearer`.
+- Quando um produto muda, a API avisa a landing por um endpoint protegido
+  (`POST /api/revalidate`), que invalida a tag de cache `products`.
+
+Monorepo depois da Fase 0:
+
+```
+perola-atelie/
+├── apps/
+│   ├── web/          landing (existe)
+│   ├── admin/        painel (novo)
+│   └── api/          Go (novo)
+├── packages/
+│   ├── ui/           tokens, componentes shadcn e enfeites compartilhados
+│   └── api-client/   tipos e cliente gerados do OpenAPI
+├── docs/
+├── compose.yaml      postgres, valkey, mailpit, S3 local
+├── Makefile
+└── pnpm-workspace.yaml
+```
+
+---
+
+## 5. Stack do backend
+
+| Tema | Escolha | Versão | Observação |
+| ---- | ------- | ------ | ---------- |
+| Linguagem | Go | 1.27 | Ferramentas fixadas pela diretiva `tool` do `go.mod` |
+| HTTP | `net/http` (`ServeMux` com método e parâmetros de rota) | stdlib | Sem framework web |
+| Contrato | OpenAPI 3 em `api/openapi.yaml` + `oapi-codegen` (servidor estrito) | 2.9 | A especificação é a fonte da verdade; gera Go e TypeScript |
+| Banco | PostgreSQL 19 + `pgx/v5` (`pgxpool`) | 5.13 | Imagem `postgres:19-alpine` |
+| Consultas | `sqlc` | 1.31 | SQL escrito à mão, código Go tipado gerado; sem ORM |
+| Migrações | `goose` | 3.30 | SQL versionado, embutido no binário |
+| Cache e limites | Valkey 9 + `valkey-go` | 1.0 | Imagem `valkey/valkey:9-alpine` |
+| Tarefas em segundo plano | `river` (fila no próprio PostgreSQL) | 0.51 | E-mail entra na fila na mesma transação que o dado |
+| Senhas | `golang.org/x/crypto/argon2` (Argon2id) | 0.61 | Formato PHC |
+| 2FA | `pquerna/otp` (TOTP, RFC 6238) | 1.5 | |
+| E-mail | `wneessen/go-mail` (SMTP) | 0.8 | Atrás da interface `Mailer` |
+| Arquivos | `aws-sdk-go-v2` (S3) | 1.49 | Atrás da interface `Storage` |
+| Configuração | `caarlos0/env` | 11 | Variáveis de ambiente, validadas na partida |
+| Log | `log/slog` em JSON | stdlib | Com `request_id` e `user_id` |
+| Testes | `testing` + `testcontainers-go` | 0.45 | PostgreSQL e Valkey reais nos testes de integração |
+| Lint | `golangci-lint` v2, `gofumpt`, `govulncheck` | 2.16 | |
+
+Trade-offs das escolhas menos óbvias:
+
+| Escolha | Alternativa | Motivo |
+| ------- | ----------- | ------ |
+| OpenAPI primeiro (`oapi-codegen`) | Código primeiro (Huma) ou rotas à mão (chi) | Um arquivo gera os handlers Go e os tipos TypeScript do painel; front e back não divergem. Huma é mais parecido com NestJS, mas amarra a API a um framework. |
+| `sqlc` | GORM / ent | SQL explícito, sem mágica em relatório de estoque; erro de consulta aparece na compilação. |
+| Sessão opaca no banco | JWT | Desativar usuário ou trocar role precisa valer na hora. JWT só expira. |
+| `river` | Fila no Valkey (asynq) | Enfileirar o e-mail na mesma transação do cadastro evita "criou o usuário e perdeu o convite". Valkey fica só com o que pode ser perdido. |
+| Injeção manual | Container de DI (wire, fx) | `main.go` monta as dependências à vista; menos indireção. |
+
+Padrões de código Go:
+
+- Pacotes **por funcionalidade** dentro de `internal/`, não por camada.
+- Interfaces declaradas por quem consome, pequenas.
+- `context.Context` em toda chamada de I/O; nenhum estado global.
+- Erros de domínio tipados, embrulhados com `%w` e traduzidos para HTTP só na
+  borda.
+- Transação por caso de uso, com um auxiliar único (`db.InTx`).
+- Desligamento gracioso com `signal.NotifyContext`.
+- Um binário com subcomandos: `api serve`, `api migrate`, `api seed`,
+  `api admin reset-access`.
+
+---
+
+## 6. Estrutura do `apps/api`
+
+```
+apps/api/
+├── cmd/api/main.go            subcomandos e montagem das dependências
+├── api/
+│   ├── openapi.yaml           contrato (fonte da verdade)
+│   └── gen/                   código gerado pelo oapi-codegen
+├── db/
+│   ├── migrations/            goose (SQL)
+│   ├── queries/               SQL do sqlc, um arquivo por módulo
+│   └── gen/                   código gerado pelo sqlc
+├── internal/
+│   ├── platform/
+│   │   ├── config/            leitura e validação do ambiente
+│   │   ├── database/          pool, transações, erros do PostgreSQL
+│   │   ├── cache/             cliente Valkey, rate limit
+│   │   ├── httpx/             middlewares, problem+json, paginação
+│   │   ├── crypto/            argon2id, tokens, AES-GCM
+│   │   ├── mailer/            SMTP + modelos de e-mail
+│   │   ├── storage/           S3 / disco
+│   │   ├── jobs/              river
+│   │   └── validate/          regras de campo, CPF/CNPJ, telefone
+│   ├── auth/                  login, sessão, 2FA, recuperação, convite
+│   ├── rbac/                  roles, permissions, catálogo, autorização
+│   ├── users/
+│   ├── audit/
+│   ├── contact/               formulário e mensagens
+│   ├── catalog/               produtos, variações, atributos, imagens
+│   ├── suppliers/
+│   ├── inventory/             movimentações e posição de estoque
+│   └── dashboard/
+├── Dockerfile
+├── sqlc.yaml
+└── go.mod
+```
+
+Cada pacote de funcionalidade tem `handler.go` (HTTP), `service.go` (regras) e
+`store.go` (consultas), com testes ao lado.
+
+---
+
+## 7. Convenções da API
+
+- **Prefixos**: `/v1/...` público (landing), `/v1/auth/...` autenticação,
+  `/v1/admin/...` painel. `GET /healthz` e `GET /readyz` fora do versionamento.
+- **JSON em `camelCase`**, datas em ISO 8601 UTC, dinheiro em **centavos
+  inteiros** (`priceCents`), IDs em **UUID v7** (`uuidv7()` nativo do
+  PostgreSQL).
+- **Listagem** (todas iguais):
+
+  ```
+  GET /v1/admin/suppliers?page=1&perPage=20&sort=-createdAt&q=maria&status=active
+  ```
+
+  ```json
+  {
+    "data": [],
+    "meta": { "page": 1, "perPage": 20, "total": 57, "totalPages": 3 }
+  }
+  ```
+
+  `perPage` aceita 10, 20, 50 ou 100. `sort` só aceita campos da lista permitida
+  de cada recurso. `q` busca sem diferenciar maiúsculas nem acentos (`unaccent`
+  + `pg_trgm`). Filtros são parâmetros nomeados, declarados no OpenAPI.
+- **Erros** em `application/problem+json` (RFC 9457):
+
+  ```json
+  {
+    "type": "https://perolaatelie.com.br/erros/validacao",
+    "title": "Dados inválidos",
+    "status": 422,
+    "requestId": "0196f1c2-...",
+    "errors": [{ "field": "document", "code": "invalid_cnpj", "message": "CNPJ inválido." }]
+  }
+  ```
+
+  | Status | Quando |
+  | ------ | ------ |
+  | 400 | JSON malformado ou fora do formato |
+  | 401 | Sem sessão ou sessão expirada |
+  | 403 | Sem a permission exigida |
+  | 404 | Não existe (ou foi excluído) |
+  | 409 | Conflito: slug duplicado, registro em uso, estoque insuficiente |
+  | 422 | Validação de campo |
+  | 429 | Rate limit (com `Retry-After`) |
+
+- **Exclusão**: lógica (`deletedAt`) em produtos, atributos, fornecedores,
+  usuários e roles, porque movimentações e auditoria apontam para eles.
+  Definitiva em mensagens de contato (LGPD). Registro em uso responde 409 com o
+  motivo.
+- **Rotas por recurso** (padrão para todo CRUD):
+
+  | Rota | Ação | Permission |
+  | ---- | ---- | ---------- |
+  | `GET /v1/admin/{recurso}` | Listar | `{recurso}.list` |
+  | `GET /v1/admin/{recurso}/{id}` | Detalhar | `{recurso}.view` |
+  | `POST /v1/admin/{recurso}` | Criar | `{recurso}.create` |
+  | `PUT /v1/admin/{recurso}/{id}` | Editar | `{recurso}.update` |
+  | `DELETE /v1/admin/{recurso}/{id}` | Excluir | `{recurso}.delete` |
+
+---
+
+## 8. Modelo de dados
+
+Todas as tabelas têm `id uuid` (v7), `created_at` e `updated_at`. As marcadas
+com † têm `deleted_at` (exclusão lógica).
+
+### Acesso
+
+| Tabela | Campos principais |
+| ------ | ----------------- |
+| `users` † | `name`, `email` (citext, único entre ativos), `password_hash` (nulo até aceitar o convite), `status` (`pending`, `active`, `inactive`), `must_change_password`, `totp_secret_enc`, `totp_enabled_at`, `totp_last_step`, `failed_login_count`, `locked_until`, `last_login_at`, `created_by` |
+| `user_recovery_codes` | `user_id`, `code_hash`, `used_at` |
+| `user_tokens` | `user_id`, `kind` (`invite`, `password_reset`), `token_hash`, `expires_at`, `used_at`, `requested_ip` |
+| `sessions` | `user_id`, `token_hash` (único), `expires_at`, `idle_expires_at`, `last_seen_at`, `reauth_at`, `ip`, `user_agent`, `revoked_at` |
+| `roles` † | `label`, `slug` (único), `status` (`active`, `inactive`), `description`, `is_system`, `require_2fa` |
+| `permissions` | `slug` (único), `label`, `module`, `description`, `super_admin_only`, `deprecated_at` |
+| `role_permissions` | `role_id`, `permission_id` |
+| `user_roles` | `user_id`, `role_id`, `assigned_by`, `assigned_at` |
+| `audit_logs` | `actor_user_id`, `action`, `entity_type`, `entity_id`, `changes` (jsonb, sem campos sensíveis), `ip`, `user_agent`, `request_id` |
+
+### Contato
+
+| Tabela | Campos principais |
+| ------ | ----------------- |
+| `contact_messages` | `name`, `phone`, `email`, `interest`, `message`, `source`, `status` (`new`, `read`, `answered`, `archived`), `consent_at`, `consent_text_version`, `ip_hash`, `notes`, `handled_by`, `handled_at`, `anonymized_at` |
+
+### Catálogo
+
+| Tabela | Campos principais |
+| ------ | ----------------- |
+| `attributes` † | `name`, `slug`, `input_type` (`select`, `text`, `number`), `is_variant` (só `select`), `status`, `position` |
+| `attribute_options` † | `attribute_id`, `label`, `slug`, `color_hex`, `position`, `status` |
+| `products` † | `name`, `slug` (único), `kind` (`kit`, `avulso`), `summary`, `description`, `includes text[]`, `price_cents`, `made_to_order`, `track_stock`, `status` (`draft`, `active`, `inactive`), `published`, `published_at`, `position` |
+| `product_images` | `product_id`, `storage_key`, `alt`, `position`, `is_cover`, `width`, `height` |
+| `product_attribute_values` | `product_id`, `attribute_id`, `option_id` ou `value_text` (atributos descritivos, ex.: Material) |
+| `product_variants` † | `product_id`, `sku` (único), `name` (ex.: "Rosa / 15 cm"), `options_key` (único por produto), `price_cents` (sobrescreve o do produto), `stock_quantity` (`CHECK >= 0`), `min_stock`, `avg_cost_cents`, `status`, `is_default` |
+| `variant_options` | `variant_id`, `attribute_id`, `option_id` |
+| `suppliers` † | `legal_name`, `trade_name`, `document_type` (`cpf`, `cnpj`), `document` (único quando preenchido), `contact_name`, `phone`, `email`, `zip`, `street`, `number`, `complement`, `district`, `city`, `state`, `notes`, `status` |
+
+### Estoque
+
+| Tabela | Campos principais |
+| ------ | ----------------- |
+| `stock_movements` | `number` (sequencial legível), `type` (`in`, `out`, `adjustment`), `reason`, `supplier_id`, `document_number`, `occurred_at`, `notes`, `status` (`posted`, `reversed`), `reverses_movement_id`, `reversed_by_movement_id`, `created_by` |
+| `stock_movement_items` | `movement_id`, `variant_id`, `quantity` (> 0), `delta` (com sinal), `unit_cost_cents`, `balance_after` |
+
+Motivos (`reason`): entrada — `purchase`, `production`, `return`; saída —
+`sale`, `gift`, `loss`, `internal_use`; ajuste — `inventory_count`.
+
+Regras do estoque:
+
+- As linhas de `stock_movement_items` são o **razão**: nunca são alteradas nem
+  apagadas. `stock_quantity` é o saldo, atualizado na mesma transação.
+- A atualização é atômica e não deixa o saldo ficar negativo; se faltar
+  estoque, a movimentação inteira falha com 409.
+- Variações são travadas em ordem de ID para evitar deadlock.
+- Entrada com custo recalcula o custo médio ponderado da variação.
+- Um teste de integração confere que a soma do razão bate com o saldo.
+
+### Contrato público × modelo
+
+`GET /v1/products` continua com o formato atual. `available` é `true` quando o
+produto está `published`, com `status = active` e, se controla estoque e não é
+sob encomenda, tem saldo maior que zero. `priceCents` é o menor preço entre as
+variações ativas (ou o do produto).
+
+---
+
+## 9. Autenticação e segurança
+
+### Senhas
+
+- **Argon2id** com 64 MiB de memória, 3 iterações, paralelismo 1, sal de 16
+  bytes e hash de 32 bytes, guardado no formato PHC
+  (`$argon2id$v=19$m=65536,t=3,p=1$...`). Parâmetros vêm da configuração.
+- Se os parâmetros mudarem, o hash é refeito no próximo login bem-sucedido.
+- Política: mínimo de 12 caracteres, sem regra de composição, recusando as
+  senhas mais comuns (lista local) e o próprio e-mail/nome.
+- Verificações em paralelo limitadas por semáforo.
+
+### Sessão
+
+- Token aleatório de 32 bytes; no banco fica só o SHA-256.
+- Expira por inatividade (8 h) e por tempo total (7 dias).
+- Cookie no `apps/admin`: prefixo `__Host-`, `HttpOnly`, `Secure`,
+  `SameSite=Lax`.
+- Usuário e permissions da sessão ficam em cache no Valkey por pouco tempo e
+  são invalidados quando o usuário, suas roles ou as permissions das roles
+  mudam.
+- Trocar senha, desativar usuário ou resetar 2FA revoga todas as sessões.
+- Ações sensíveis (desligar 2FA, trocar e-mail ou senha) pedem a senha de novo.
+
+### Login
+
+```
+POST /v1/auth/login            e-mail + senha
+  ├─ sem 2FA     → sessão
+  ├─ com 2FA     → desafio (5 min, no Valkey)
+  │                 POST /v1/auth/login/2fa   código TOTP ou de recuperação → sessão
+  └─ 2FA exigido e ainda não configurado → sessão restrita, só permite configurar
+```
+
+- Resposta igual para "e-mail não existe" e "senha errada"; quando o e-mail
+  não existe, um hash fictício é verificado para igualar o tempo.
+- Rate limit por IP e por e-mail; bloqueio temporário e crescente após falhas
+  seguidas (nunca permanente, para não virar forma de derrubar a conta de
+  alguém).
+- Usuário `inactive`, `pending` ou com todas as roles inativas não entra.
+
+### 2FA (TOTP)
+
+- Configuração em "Minha conta": QR Code, confirmação com um código e entrega
+  de **10 códigos de recuperação** (mostrados uma vez, guardados com hash).
+- Segredo cifrado no banco com AES-256-GCM; a chave vem do ambiente.
+- Tolerância de ±1 janela de 30 s; o mesmo código não vale duas vezes.
+- Perdeu o aparelho: código de recuperação. Sem os códigos: o super admin
+  reseta o 2FA do usuário. Super admin sem acesso: comando de terminal.
+- Redefinir a senha **não** desliga o 2FA.
+
+### Esqueci minha senha e convite
+
+- `POST /v1/auth/password/forgot` responde sempre a mesma coisa, exista o
+  e-mail ou não.
+- Token de uso único, 32 bytes, guardado com hash, válido por 30 minutos.
+- Ao redefinir: sessões revogadas e e-mail avisando da troca.
+- Usuário novo recebe **convite** por e-mail (mesmo mecanismo, 72 h) para
+  definir a própria senha; ninguém digita a senha de outra pessoa. O painel
+  permite reenviar o convite.
+
+### Endpoints de autenticação
+
+| Rota | Função |
+| ---- | ------ |
+| `POST /v1/auth/login` | E-mail e senha |
+| `POST /v1/auth/login/2fa` | Segunda etapa |
+| `POST /v1/auth/logout` | Encerra a sessão |
+| `GET /v1/auth/me` | Usuário, roles e permissions efetivas |
+| `POST /v1/auth/password/forgot` | Pede o link |
+| `POST /v1/auth/password/reset` | Redefine com o token |
+| `POST /v1/auth/invite/accept` | Define a senha do convite |
+| `PUT /v1/auth/me/password` | Troca a própria senha |
+| `POST /v1/auth/me/2fa/setup` · `confirm` · `disable` | Gerencia o 2FA |
+| `POST /v1/auth/me/2fa/recovery-codes` | Gera novos códigos |
+| `GET /v1/auth/me/sessions` · `DELETE .../{id}` | Sessões abertas |
+
+### Outras proteções
+
+- Rate limit no Valkey: login, 2FA, recuperação de senha e formulário de
+  contato.
+- Cabeçalhos de segurança e CSP no painel; `noindex` em todas as páginas.
+- Server Actions conferem a origem da requisição (proteção contra CSRF), além
+  do `SameSite`.
+- Segredos só em variável de ambiente; `.env` fora do Git.
+- Auditoria de login, falha de login, troca de senha, 2FA, e de toda escrita
+  feita no painel.
+
+---
+
+## 10. Roles e permissions
+
+### Modelo
+
+- **Role**: `label`, `slug`, `status`. Role inativa não concede nada.
+- **Permission**: `slug` no formato `recurso.acao`, `label`, `module`.
+- Usuário ↔ roles (N:N) e role ↔ permissions (N:N). Permissões efetivas =
+  união das permissions das roles **ativas** do usuário.
+
+### Regras
+
+- `super-admin` é role de sistema: não pode ser editada, desativada nem
+  excluída, e **passa em qualquer verificação** sem depender de vínculos.
+- `admin` vem no seed com todas as permissions que não são exclusivas do
+  super admin. Pode ter as permissions ajustadas, mas não é excluída.
+- Permissions de usuários, roles, permissions e auditoria têm
+  `super_admin_only = true`: a API recusa atribuí-las a outra role. É assim que
+  "só o super admin vê" fica garantido no modelo, e não só na tela.
+- Não é possível excluir ou desativar o último super admin ativo, nem remover
+  a própria role de super admin.
+- Somente o super admin atribui a role `super-admin`.
+
+### Catálogo no código
+
+O catálogo vive no `openapi.yaml`: cada operação declara a permission exigida.
+
+```yaml
+/v1/admin/products:
+  post:
+    operationId: createProduct
+    x-permission: products.create
+```
+
+- Operação pública usa `x-public: true`; operação que só exige login usa
+  `x-authenticated: true`.
+- Um teste falha se alguma operação não tiver exatamente uma dessas três
+  marcas. **Não existe rota sem permission por esquecimento.**
+- Do mesmo arquivo saem: o middleware de autorização do Go, a sincronização da
+  tabela `permissions` na partida (permission removida vira `deprecated`) e o
+  arquivo `permissions.ts` do painel.
+
+### Permissions
+
+| Módulo | Permissions | Só super admin |
+| ------ | ----------- | -------------- |
+| Dashboard | `dashboard.view` | |
+| Mensagens | `contact-messages.list` · `view` · `update` · `delete` | |
+| Produtos | `products.list` · `view` · `create` · `update` · `delete` · `publish` | |
+| Atributos | `attributes.list` · `view` · `create` · `update` · `delete` | |
+| Fornecedores | `suppliers.list` · `view` · `create` · `update` · `delete` | |
+| Estoque | `stock.view` | |
+| Movimentações | `stock-movements.list` · `view` · `create-entry` · `create-exit` · `adjust` · `reverse` | |
+| Usuários | `users.list` · `view` · `create` · `update` · `delete` · `reset-access` | Sim |
+| Roles | `roles.list` · `view` · `create` · `update` · `delete` | Sim |
+| Permissions | `permissions.list` · `view` | Sim |
+| Auditoria | `audit-logs.list` · `view` | Sim |
+
+"Minha conta" (senha, 2FA, sessões) exige apenas estar logado.
+
+---
+
+## 11. Módulos
+
+### Mensagens de contato
+
+- `POST /v1/contact-messages` (público): repete a validação do front, aplica
+  rate limit por IP, grava a mensagem com data e versão do texto de
+  consentimento, e enfileira um e-mail de aviso para o ateliê.
+- Painel: lista, detalhes, mudar situação (nova, lida, respondida, arquivada),
+  anotação interna, botão "Responder no WhatsApp" e exclusão definitiva.
+- A landing passa a enviar `X-Internal-Token`; o comportamento de cair para o
+  WhatsApp quando a API falha continua.
+
+### Atributos
+
+- Cadastro livre de atributos (Cor, Tamanho, Material…) com tipo: lista de
+  opções, texto ou número.
+- Atributo de lista pode ser marcado como "gera variação".
+- Atributo ou opção em uso não é excluído, só desativado.
+
+### Produtos
+
+- Dados gerais, tipo (kit/avulso), preço, "sob encomenda", "controla estoque",
+  situação e publicação no site (permission própria: `products.publish`).
+- Atributos descritivos (valor por produto) e atributos de variação. Ao
+  escolher as opções, o formulário monta a grade de variações com SKU, preço
+  opcional, estoque mínimo e situação.
+- Produto sem atributo de variação tem uma variação padrão criada
+  automaticamente; a tela mostra estoque e SKU direto no produto.
+- Imagens: upload com validação de tipo real e tamanho, regravação sem
+  metadados, ordenação, capa e texto alternativo obrigatório.
+- `GET /v1/products` (público) com cache no Valkey; qualquer alteração limpa o
+  cache e avisa a landing.
+
+### Fornecedores
+
+- Razão social/nome, nome fantasia, CPF ou CNPJ com dígito verificador,
+  contato, telefone, e-mail, endereço (CEP, UF), observações, situação.
+- Fornecedor com movimentações não é excluído, só desativado.
+
+### Estoque
+
+- **Posição de estoque**: saldo por variação, custo médio, valor em estoque,
+  alerta de mínimo.
+- **Movimentações**: um documento com vários itens.
+  - Entrada: motivo, fornecedor (obrigatório em compra), documento, data,
+    itens com quantidade e custo unitário.
+  - Saída: motivo, data, itens com quantidade.
+  - Ajuste: informa a quantidade contada; o sistema calcula a diferença.
+  - Estorno: gera a movimentação inversa e marca a original como estornada.
+- Detalhes do produto mostram o extrato da variação (data, tipo, quantidade,
+  saldo após).
+
+### Dashboard
+
+- Indicadores: mensagens novas, produtos publicados, itens abaixo do mínimo,
+  valor em estoque.
+- Gráfico de entradas × saídas nos últimos 30 dias.
+- Listas: últimas mensagens, últimas movimentações, estoque baixo.
+- Cada bloco só aparece para quem tem a permission do módulo correspondente.
+- Um endpoint agregado (`GET /v1/admin/dashboard`) com cache curto.
+
+### Auditoria
+
+- Registro de quem fez o quê, quando, de onde e o que mudou (antes/depois, sem
+  senha, token ou segredo).
+- Página de consulta só para o super admin.
+
+---
+
+## 12. Painel (`apps/admin`)
+
+### Stack
+
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui,
+Biome — igual à landing — mais:
+
+| Tema | Escolha |
+| ---- | ------- |
+| Tabelas | TanStack Table 9 sobre o `Table` do shadcn (ordenação e paginação no servidor) |
+| Estado na URL | `nuqs` (busca, filtros, página e ordenação ficam no endereço) |
+| Formulários | `react-hook-form` + Zod, enviados por Server Actions |
+| Cliente da API | `openapi-typescript` + `openapi-fetch`, gerados do `openapi.yaml` |
+| Avisos | `sonner` |
+| Gráficos | componente `Chart` do shadcn |
+
+Visual: mesmos tokens da marca (rosa, Fraunces, Figtree), mas sem os enfeites
+da landing — ferramenta de trabalho, densa e legível.
+
+### Estrutura
+
+```
+apps/admin/src/
+├── app/
+│   ├── (auth)/                login, verificação 2FA, esqueci a senha,
+│   │                          redefinir senha, aceitar convite
+│   └── (painel)/              layout com menu lateral e cabeçalho
+│       ├── page.tsx           dashboard
+│       ├── mensagens/
+│       ├── produtos/          page.tsx · novo/ · [id]/ · [id]/editar/
+│       ├── atributos/
+│       ├── fornecedores/
+│       ├── estoque/           posição · movimentacoes/
+│       ├── usuarios/
+│       ├── roles/
+│       ├── permissoes/
+│       ├── auditoria/
+│       └── conta/
+├── components/
+│   ├── layout/                menu lateral, cabeçalho, trilha
+│   └── resource/              o "kit" de páginas padronizadas
+├── features/                  um diretório por módulo (colunas, filtros,
+│                              formulário, schema, actions)
+└── lib/                       sessão, cliente da API, permissions
+```
+
+### Padrão de páginas
+
+Todo recurso tem as mesmas quatro páginas:
+
+| Página | Rota | Conteúdo |
+| ------ | ---- | -------- |
+| Lista | `/fornecedores` | Título, botão "Adicionar", busca, filtros, tabela, paginação |
+| Adicionar | `/fornecedores/novo` | Formulário, "Salvar" e "Cancelar" |
+| Detalhes | `/fornecedores/[id]` | Dados em leitura, botões "Editar" e "Excluir" |
+| Editar | `/fornecedores/[id]/editar` | Mesmo formulário preenchido |
+
+Peças compartilhadas (`components/resource`):
+
+| Componente | Função |
+| ---------- | ------ |
+| `PageHeader` | Título, descrição, trilha e ação principal |
+| `SearchInput` | Busca com atraso de digitação, sincronizada com `?q=` |
+| `FilterBar` | Filtros da página (`FilterSelect`, `FilterDateRange`, `FilterToggle`) + "Limpar filtros" |
+| `DataTable` | Colunas ordenáveis, carregando (esqueleto), vazio e erro |
+| `DataTablePagination` | Página, itens por página e total |
+| `RowActions` | **Botão de ícone "olho"** (detalhes) + **menu** com "Editar" e "Excluir" |
+| `ConfirmDeleteDialog` | Confirmação com o nome do registro |
+| `ResourceForm` | Layout de formulário, erros por campo vindos da API, aviso de alterações não salvas |
+| `DetailsLayout` | Lista de descrição em seções |
+| `Can` / `requirePermission` | Esconde na tela e bloqueia no servidor |
+
+Regras:
+
+- Busca, filtros, ordenação e página ficam na URL: dá para copiar o link de
+  uma lista filtrada e o botão "voltar" funciona.
+- Item do menu, botão "Adicionar", "olho", "Editar" e "Excluir" só aparecem
+  para quem tem a permission. A página também confere no servidor e mostra
+  "Sem permissão" (403) em acesso direto pela URL. A API confere de novo.
+- Excluir sempre abre confirmação; depois, aviso de sucesso e volta para a
+  lista. Se o registro estiver em uso, o aviso explica o motivo.
+- Teclado e leitor de tela: foco visível, rótulos em todos os campos, tabela
+  com cabeçalhos, diálogo devolvendo o foco.
+
+### Páginas, permissions e filtros
+
+| Página | Permission da página | Filtros |
+| ------ | -------------------- | ------- |
+| Dashboard | `dashboard.view` | Período |
+| Mensagens | `contact-messages.list` | Situação, interesse, período |
+| Produtos | `products.list` | Situação, tipo, publicado, controla estoque, estoque baixo |
+| Atributos | `attributes.list` | Tipo, gera variação, situação |
+| Fornecedores | `suppliers.list` | Situação, UF, CPF/CNPJ |
+| Posição de estoque | `stock.view` | Produto, abaixo do mínimo, zerado |
+| Movimentações | `stock-movements.list` | Tipo, motivo, fornecedor, produto, período, situação |
+| Usuários | `users.list` | Situação, role, 2FA ativo |
+| Roles | `roles.list` | Situação |
+| Permissions | `permissions.list` | Módulo |
+| Auditoria | `audit-logs.list` | Usuário, ação, entidade, período |
+
+Ações de linha por página:
+
+| Página | Olho | Menu |
+| ------ | ---- | ---- |
+| CRUDs comuns | Detalhes | Editar, Excluir |
+| Mensagens | Detalhes | Marcar como respondida, Arquivar, Excluir |
+| Movimentações | Detalhes | Editar observações, Estornar |
+| Usuários | Detalhes | Editar, Reenviar convite, Resetar 2FA, Encerrar sessões, Excluir |
+| Permissions, Auditoria | Detalhes | — |
+
+---
+
+## 13. Testes e qualidade
+
+| Camada | Ferramenta | O que cobre |
+| ------ | ---------- | ----------- |
+| Unidade (Go) | `testing`, testes em tabela | Regras de domínio, validação (CPF/CNPJ, telefone), Argon2id, TOTP, cálculo de custo médio |
+| Integração (Go) | `testcontainers-go` | Consultas, transações de estoque (inclusive concorrência), sessões, rate limit, sincronização de permissions |
+| HTTP (Go) | `httptest` | Cada endpoint: sucesso, 401, 403, 422, 409 |
+| Autorização | Teste gerado do OpenAPI | Toda operação recusa quem não tem a permission; toda operação tem marca de permission |
+| Fuzz (Go) | `go test -fuzz` | Leitores de documento, do hash PHC e de filtros |
+| Painel | Vitest + Testing Library | Peças do kit de páginas, formulários, `Can` |
+| Ponta a ponta | Playwright + axe | Login com 2FA, recuperação de senha, um CRUD completo, entrada e saída de estoque, bloqueio por permission |
+
+Portões de qualidade (falham o CI): `golangci-lint`, `go vet`,
+`go test -race -shuffle=on`, `govulncheck`, código gerado em dia (sqlc e
+OpenAPI sem diferença), Biome, `tsc`, Vitest, Playwright.
+
+---
+
+## 14. Ambiente local, CI e deploy
+
+### Local
+
+`compose.yaml` na raiz:
+
+| Serviço | Imagem | Uso |
+| ------- | ------ | --- |
+| `postgres` | `postgres:19-alpine` | Banco |
+| `valkey` | `valkey/valkey:9-alpine` | Cache, rate limit, desafios de 2FA |
+| `mailpit` | `axllent/mailpit` | Caixa de e-mail de desenvolvimento |
+| S3 local | a definir na Fase 4 (ex.: MinIO) | Armazenamento de fotos em desenvolvimento |
+
+`Makefile` na raiz: `make up`, `make dev`, `make migrate`, `make seed`,
+`make gen`, `make check`, `make test`.
+
+### Variáveis de ambiente da API
+
+| Grupo | Variáveis |
+| ----- | --------- |
+| Servidor | `APP_ENV`, `HTTP_ADDR`, `APP_TIMEZONE`, `INTERNAL_TOKEN` |
+| Banco e cache | `DATABASE_URL`, `VALKEY_URL` |
+| Segurança | `ENCRYPTION_KEY`, `ARGON2_MEMORY_KIB`, `ARGON2_TIME`, `ARGON2_PARALLELISM`, `SESSION_IDLE_TTL`, `SESSION_ABSOLUTE_TTL` |
+| E-mail | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `CONTACT_NOTIFY_TO` |
+| Arquivos | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `MEDIA_PUBLIC_URL` |
+| Integração | `ADMIN_URL`, `WEB_REVALIDATE_URL`, `WEB_REVALIDATE_TOKEN` |
+| Seed | `SEED_SUPER_ADMIN_NAME`, `SEED_SUPER_ADMIN_EMAIL` |
+
+### CI (GitHub Actions)
+
+Um fluxo por app, disparado em push na `main`, rodando os portões da seção 13.
+
+### Deploy
+
+- Imagem da API: build em estágios, binário estático, imagem mínima, usuário
+  sem privilégios.
+- Migrações rodam como passo próprio (`api migrate`) antes de subir a versão
+  nova.
+- Antes de produção: backup diário do PostgreSQL com teste de restauração,
+  logs centralizados, alerta de erro e rotação documentada dos segredos.
+
+---
+
+## 15. LGPD
+
+- **Mensagens de contato**: consentimento registrado com data e versão do
+  texto; IP guardado só como hash; exclusão definitiva pelo painel; mensagens
+  arquivadas são anonimizadas após 12 meses por tarefa agendada.
+- **Usuários do painel**: só nome e e-mail. Exclusão lógica preserva a
+  auditoria, com nome e e-mail anonimizados.
+- **Fornecedores**: dados de contato de pessoa física só o necessário.
+- **Auditoria** não grava senha, token, segredo de 2FA nem corpo de mensagem.
+- Atualizar a política de privacidade do site quando a API entrar no ar (quem
+  acessa as mensagens e por quanto tempo ficam guardadas).
+
+---
+
+## 16. Fases de implementação
+
+Tamanho relativo: **P** (pequena), **M** (média), **G** (grande). Cada fase
+termina com a `main` verde no CI.
+
+### Fase 0 — Fundação (M)
+
+- [ ] `pnpm-workspace.yaml` na raiz; extrair tokens e componentes base para
+      `packages/ui` sem mudar a landing visualmente
+- [ ] `compose.yaml`, `Makefile`, `.env.example` da API
+- [ ] `apps/api`: configuração, log, servidor HTTP, `healthz`/`readyz`,
+      desligamento gracioso, `problem+json`, `request_id`
+- [ ] Conexão com PostgreSQL e Valkey; `goose` e `sqlc` funcionando
+- [ ] Pipeline do OpenAPI: `oapi-codegen` (Go) e `packages/api-client` (TS)
+- [ ] Middleware do `X-Internal-Token` e leitura do IP real
+- [ ] Infra de testes com `testcontainers-go`; `golangci-lint`; CI dos apps
+
+Pronto quando: `make up && make dev` sobe tudo, `GET /readyz` responde 200 e o
+CI passa.
+
+### Fase 1 — Formulário de contato (P)
+
+- [ ] Migração de `contact_messages`
+- [ ] `POST /v1/contact-messages` com validação, rate limit e consentimento
+- [ ] Fila (`river`) e e-mail de aviso ao ateliê (Mailpit em desenvolvimento)
+- [ ] Landing envia `X-Internal-Token`; teste ponta a ponta com a API real
+
+Pronto quando: enviar o formulário da landing grava a mensagem no banco, e
+derrubar a API faz o site oferecer o WhatsApp como hoje.
+
+### Fase 2 — Autenticação (G)
+
+- [ ] Migrações de `users`, `sessions`, `user_tokens`, `user_recovery_codes`
+- [ ] Argon2id (hash, verificação, re-hash, semáforo)
+- [ ] Login, logout, `me`, sessões, rate limit e bloqueio temporário
+- [ ] Esqueci minha senha, redefinição, convite
+- [ ] 2FA: configurar, confirmar, códigos de recuperação, desligar
+- [ ] `api seed` (super admin) e `api admin reset-access`
+- [ ] `apps/admin`: páginas de autenticação, layout do painel, "Minha conta"
+
+Pronto quando: o super admin do seed define a senha, ativa o 2FA, sai, entra
+com 2FA e recupera a senha por e-mail — tudo coberto por Playwright.
+
+### Fase 3 — Roles, permissions e usuários (G)
+
+- [ ] Migrações de `roles`, `permissions`, `role_permissions`, `user_roles`,
+      `audit_logs`
+- [ ] Catálogo de permissions no OpenAPI, sincronização e middleware
+- [ ] Teste que exige marca de permission em toda operação
+- [ ] Seed das roles `super-admin` e `admin`
+- [ ] **Kit de páginas padronizadas** (`components/resource`)
+- [ ] Páginas de usuários, roles, permissions e auditoria (só super admin)
+- [ ] Página de mensagens de contato
+- [ ] Menu lateral montado pelas permissions; página 403
+
+Pronto quando: um usuário com role sem `suppliers.create` não vê o botão, não
+abre `/fornecedores/novo` e recebe 403 direto na API.
+
+### Fase 4 — Catálogo (G)
+
+- [ ] Migrações de atributos, produtos, variações e imagens
+- [ ] CRUD de atributos e opções
+- [ ] CRUD de produtos com grade de variações
+- [ ] Upload de imagens (`Storage`, regravação sem metadados)
+- [ ] `GET /v1/products` público com cache; aviso de revalidação para a landing
+- [ ] Rota `/api/revalidate` no `apps/web`
+
+Pronto quando: cadastrar e publicar um produto com preço no painel faz ele
+aparecer com preço na landing, sem novo deploy.
+
+### Fase 5 — Fornecedores (P)
+
+- [ ] Migração e CRUD completo, com validação de CPF/CNPJ
+
+Pronto quando: as quatro páginas padrão funcionam com busca e filtros.
+
+### Fase 6 — Estoque (G)
+
+- [ ] Migrações de `stock_movements` e `stock_movement_items`
+- [ ] Entrada, saída, ajuste e estorno, com transação e trava
+- [ ] Custo médio e alerta de estoque mínimo
+- [ ] Posição de estoque e extrato por variação
+- [ ] Testes de concorrência (duas saídas simultâneas do mesmo item)
+
+Pronto quando: saídas concorrentes nunca deixam saldo negativo e a soma do
+razão é igual ao saldo em todos os testes.
+
+### Fase 7 — Dashboard (M)
+
+- [ ] Endpoint agregado com cache
+- [ ] Indicadores, gráfico e listas, respeitando as permissions
+
+Pronto quando: cada role vê apenas os blocos dos módulos a que tem acesso.
+
+### Fase 8 — Preparação para produção (M)
+
+- [ ] Revisão de segurança (autenticação, autorização, cabeçalhos, uploads)
+- [ ] Tarefa de anonimização de mensagens
+- [ ] Imagens Docker, deploy, backup com restauração testada
+- [ ] Provedor de e-mail de produção e domínios
+- [ ] Documentação de operação (subir, migrar, restaurar, trocar segredos)
+- [ ] Voltar a usar branches e PR
+
+Dependências: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. As fases 4 e 5 podem ser
+feitas em paralelo por pessoas diferentes depois da 3.
+
+---
+
+## 17. Fora do escopo
+
+Ficam para planos próprios:
+
+- Pedidos e vendas (carrinho virando pedido, baixa automática de estoque)
+- Pagamento por PIX e boleto
+- NFC-e
+- Cálculo de frete
+- Composição de kit baixando o estoque dos itens
+- Login por passkey (WebAuthn)
+- Área do cliente

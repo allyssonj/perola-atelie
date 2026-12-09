@@ -68,4 +68,6 @@ O build avisa no terminal enquanto houver dado provisório. O que falta trocar:
 - [Arquitetura](docs/arquitetura.md) — estrutura, stack e backend planejado
   (Go, `postgres:19-alpine`, `valkey/valkey:9-alpine`).
 - [Contrato da API](docs/api-contrato.md) — o que o front já espera do backend.
+- [Plano do backend e do painel](docs/plano-backend-admin.md) — o que será
+  implementado no `apps/api` e no painel administrativo, por fases.
 - [Design](DESIGN.md) — sistema visual.

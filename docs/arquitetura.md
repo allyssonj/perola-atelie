@@ -36,6 +36,9 @@ consultada a cada visita.
 | Banco de dados | PostgreSQL 19                             | `postgres:19-alpine`      |
 | Cache e filas  | Valkey 9 (compatível com o protocolo Redis) | `valkey/valkey:9-alpine` |
 
+O plano detalhado (stack, modelo de dados, autenticação, permissões e fases)
+está em [`plano-backend-admin.md`](./plano-backend-admin.md).
+
 Responsabilidades previstas:
 
 - **Área administrativa**: cadastro de produtos (nome, descrição, fotos, preço,
