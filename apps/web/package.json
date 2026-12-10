@@ -15,11 +15,10 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test"
   },
   "dependencies": {
+    "@perola-atelie/ui": "workspace:*",
     "class-variance-authority": "^0.7.1",
-    "cn": "^0.5.2",
     "lucide-react": "^1.89.0",
     "next": "16.5.1",
-    "radix-ui": "^1.8.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "shadcn": "^4.24.1",
@@ -28,7 +27,6 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@biomejs/biome": "2.4.2",
     "@playwright/test": "1.63.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@testing-library/dom": "^10.4.2",
@@ -43,9 +41,5 @@
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"
-  },
-  "packageManager": "pnpm@10.28.0",
-  "engines": {
-    "node": ">=22.22.2"
   }
 }

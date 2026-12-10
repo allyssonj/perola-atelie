@@ -1,14 +1,19 @@
 # Arquitetura
 
-Monorepo com dois aplicativos. Só o `apps/web` existe hoje; o `apps/api` é a
-próxima etapa (área administrativa).
+Monorepo pnpm (`pnpm-workspace.yaml`) com a landing, a API em Go e pacotes
+compartilhados. O painel administrativo (`apps/admin`) vem nas próximas fases.
 
 ```
 perola-atelie/
 ├── apps/
 │   ├── web/        Next.js — landing page (este é o que está no ar)
-│   └── api/        Go — API + área administrativa (ainda não implementado)
+│   └── api/        Go — API (Fase 0: servidor, banco, cache, contrato OpenAPI)
+├── packages/
+│   ├── ui/         Tokens da marca (CSS) e componentes shadcn compartilhados
+│   └── api-client/ Tipos e cliente TypeScript gerados do OpenAPI
 ├── docs/           Decisões e contratos
+├── compose.yaml    PostgreSQL, Valkey e Mailpit para desenvolvimento
+├── Makefile        up, dev, migrate, gen, lint, test, check
 └── DESIGN.md       Sistema de design (cores, tipografia, componentes)
 ```
 
@@ -18,8 +23,8 @@ perola-atelie/
 | ----------- | -------------------------------------------------------- |
 | Framework   | Next.js 16 (App Router, Cache Components, Turbopack)     |
 | Linguagem   | TypeScript estrito                                       |
-| Estilo      | Tailwind CSS 4 + tokens em `src/app/globals.css`         |
-| Componentes | shadcn/ui (Radix) em `src/components/ui`                 |
+| Estilo      | Tailwind CSS 4 + tokens em `packages/ui` (`tokens.css`)  |
+| Componentes | shadcn/ui (Radix) em `packages/ui`                       |
 | Lint/format | Biome                                                    |
 | Validação   | Zod (mesmo schema no cliente e na Server Action)         |
 | Testes      | Vitest + Testing Library (unidade), Playwright + axe (E2E e acessibilidade) |
@@ -28,7 +33,7 @@ A página é pré-renderizada. Os produtos são lidos por `getProducts()` com
 `"use cache"` (revalidação de hora em hora, tag `products`), então a API não é
 consultada a cada visita.
 
-## Backend — `apps/api` (planejado)
+## Backend — `apps/api`
 
 | Item           | Escolha                                   | Imagem Docker             |
 | -------------- | ----------------------------------------- | ------------------------- |
@@ -37,7 +42,9 @@ consultada a cada visita.
 | Cache e limites | Valkey 9 (compatível com o protocolo Redis) | `valkey/valkey:9-alpine` |
 
 O plano detalhado (stack, modelo de dados, autenticação, permissões e fases)
-está em [`plano-backend-admin.md`](./plano-backend-admin.md).
+está em [`plano-backend-admin.md`](./plano-backend-admin.md). A Fase 0 está
+pronta: servidor HTTP, `healthz`/`readyz`, `problem+json`, PostgreSQL com
+`goose` e `sqlc`, Valkey, `X-Internal-Token` e o pipeline OpenAPI → Go/TypeScript.
 
 Responsabilidades previstas:
 
@@ -51,36 +58,8 @@ Responsabilidades previstas:
 - **PostgreSQL**: produtos, mensagens de contato (com registro do consentimento
   LGPD: data, origem e texto aceito) e usuários do admin.
 
-Serviços de infraestrutura para desenvolvimento local (referência para quando o
-backend for criado):
-
-```yaml
-# compose.yaml
-services:
-  postgres:
-    image: postgres:19-alpine
-    environment:
-      POSTGRES_DB: perola
-      POSTGRES_USER: perola
-      POSTGRES_PASSWORD: perola
-    ports: ["5432:5432"]
-    volumes: ["pgdata:/var/lib/postgresql"]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U perola -d perola"]
-      interval: 5s
-      retries: 10
-
-  valkey:
-    image: valkey/valkey:9-alpine
-    ports: ["6379:6379"]
-    healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
-      interval: 5s
-      retries: 10
-
-volumes:
-  pgdata:
-```
+Os serviços de infraestrutura para desenvolvimento local (PostgreSQL, Valkey e
+Mailpit) estão em [`compose.yaml`](../compose.yaml), na raiz: `make up`.
 
 ## Como o front conversa com o backend
 

@@ -1,150 +1,19 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@perola-atelie/ui/styles/tokens.css";
 
-/*
- * Tokens do DESIGN.md (raiz do repositório).
- * Mude os valores aqui; os componentes usam só os nomes.
- */
-:root {
-  --background: #fff3f7;
-  --foreground: #4a1030;
-  --card: #fffcfd;
-  --card-foreground: #4a1030;
-  --popover: #fffcfd;
-  --popover-foreground: #4a1030;
-  --primary: #d81b60;
-  --primary-foreground: #ffffff;
-  --primary-deep: #a3154d;
-  --secondary: #fce3ec;
-  --secondary-foreground: #4a1030;
-  --muted: #fce3ec;
-  --muted-foreground: #7a4259;
-  --accent: #ffd1e1;
-  --accent-foreground: #a3154d;
-  --destructive: #b3261e;
-  --success: #1f6b45;
-  --border: #f6c4d5;
-  --input: #a8607c;
-  --ring: #d81b60;
-  --berry: #7a1444;
-  --gold: #c8973e;
-  --gold-soft: #f6dda8;
-  --rose: #f06a9b;
-  --whatsapp: #25d366;
-  --whatsapp-foreground: #06301f;
-  --radius: 1rem;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-success: var(--success);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-primary-deep: var(--primary-deep);
-  --color-berry: var(--berry);
-  --color-gold: var(--gold);
-  --color-gold-soft: var(--gold-soft);
-  --color-rose: var(--rose);
-  --color-whatsapp: var(--whatsapp);
-  --color-whatsapp-foreground: var(--whatsapp-foreground);
-
-  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-fraunces), ui-serif, Georgia, serif;
-  --font-script: var(--font-parisienne), "Brush Script MT", cursive;
-
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-
-  --shadow-soft: 0 24px 48px -28px rgb(122 20 68 / 0.45);
-  --shadow-glow: 0 10px 30px -10px rgb(216 27 96 / 0.55);
-
-  --text-display: clamp(2.5rem, 6.4vw, 4.75rem);
-  --text-display--line-height: 1.02;
-  --text-title: clamp(2rem, 4.2vw, 3.25rem);
-  --text-title--line-height: 1.08;
-  --text-lead: 1.1875rem;
-  --text-lead--line-height: 1.55;
-  --text-body: 1.0625rem;
-  --text-body--line-height: 1.65;
-  --text-small: 0.9375rem;
-  --text-small--line-height: 1.5;
-  --text-eyebrow: 0.8125rem;
-  --text-eyebrow--line-height: 1.2;
-
-  --animate-spin-slow: spin 160s linear infinite;
-}
-
+/* Ajustes só da landing por cima da base compartilhada. */
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-
   html {
-    @apply font-sans;
     scroll-behavior: smooth;
     /* Compensa o cabeçalho fixo ao pular para uma seção. */
     scroll-padding-top: 5.5rem;
   }
 
-  body {
-    @apply bg-background text-foreground text-body;
-  }
-
-  h1,
-  h2,
-  h3 {
-    @apply font-heading font-medium;
-    font-variation-settings: "SOFT" 100;
-    letter-spacing: -0.015em;
-    text-wrap: balance;
-  }
-
-  p {
-    text-wrap: pretty;
-  }
-
-  button:not(:disabled),
-  [role="button"]:not(:disabled) {
-    cursor: pointer;
-  }
-
-  ::selection {
-    background: var(--accent);
-    color: var(--accent-foreground);
-  }
-
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
-    }
-
-    *,
-    *::before,
-    *::after {
-      animation-duration: 0.01ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
     }
   }
 }

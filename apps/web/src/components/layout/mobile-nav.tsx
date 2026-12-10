@@ -1,10 +1,6 @@
 "use client";
 
-import { MenuIcon } from "lucide-react";
-import { useState } from "react";
-import { Bow } from "@/components/shared/ornaments";
-import { WhatsAppLink } from "@/components/shared/whatsapp-link";
-import { Button } from "@/components/ui/button";
+import { Button } from "@perola-atelie/ui/components/button";
 import {
   Sheet,
   SheetContent,
@@ -13,7 +9,11 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-} from "@/components/ui/sheet";
+} from "@perola-atelie/ui/components/sheet";
+import { MenuIcon } from "lucide-react";
+import { useState } from "react";
+import { Bow } from "@/components/shared/ornaments";
+import { WhatsAppLink } from "@/components/shared/whatsapp-link";
 import { navigation } from "@/content/navigation";
 import { useSheetHashLink } from "@/lib/use-sheet-hash-link";
 

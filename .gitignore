@@ -4,3 +4,20 @@ node_modules/
 .env.*
 !.env.example
 *.log
+
+# Next.js / TypeScript
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Testes
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# Go
+/apps/api/bin/
+*.test
+*.out

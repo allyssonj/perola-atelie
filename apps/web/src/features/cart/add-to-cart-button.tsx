@@ -1,11 +1,11 @@
 "use client";
 
+import { Button } from "@perola-atelie/ui/components/button";
+import { cn } from "@perola-atelie/ui/lib/utils";
 import { CheckIcon, ShoppingBagIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CrochetFlower, Heart } from "@/components/shared/ornaments";
-import { Button } from "@/components/ui/button";
 import type { Product } from "@/features/products/schema";
-import { cn } from "@/lib/utils";
 import { useCart } from "./cart-provider";
 import {
   type BurstParticle,

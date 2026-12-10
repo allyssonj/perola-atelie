@@ -7,8 +7,10 @@ avulso); a área administrativa vem depois.
 | Pasta       | O que é                                               | Estado          |
 | ----------- | ----------------------------------------------------- | --------------- |
 | `apps/web`  | Landing page em Next.js                               | Pronta          |
-| `apps/api`  | API e área administrativa em Go + PostgreSQL + Valkey | Não implementada|
-| `docs/`     | Arquitetura e contrato da API                         | —               |
+| `apps/api`  | API em Go + PostgreSQL + Valkey                       | Fase 0 (fundação) |
+| `packages/ui` | Tokens da marca e componentes shadcn compartilhados | Pronto          |
+| `packages/api-client` | Cliente TypeScript gerado do OpenAPI          | Pronto          |
+| `docs/`     | Arquitetura, contrato da API e plano do backend       | —               |
 | `DESIGN.md` | Cores, tipografia, enfeites, componentes e movimento  | —               |
 
 ## Rodar a landing page
@@ -16,14 +18,40 @@ avulso); a área administrativa vem depois.
 Requisitos: Node 22.22+ e pnpm 10.
 
 ```bash
+pnpm install                 # na raiz: instala o monorepo inteiro
 cd apps/web
 cp .env.example .env.local   # opcional em desenvolvimento
-pnpm install
 pnpm dev                     # http://localhost:3000
 ```
 
 Sem `API_URL` o site funciona sozinho: mostra o catálogo local (sem preço) e o
 formulário oferece o WhatsApp com a mensagem pronta.
+
+## Rodar a API (Go)
+
+Requisitos: Go 1.27 (o `go.mod` baixa o toolchain certo sozinho), Docker com
+Compose e pnpm.
+
+```bash
+make install   # pnpm install + módulos Go
+make up        # PostgreSQL 19, Valkey 9 e Mailpit (http://localhost:8025)
+make dev       # migra o banco e sobe a API em http://localhost:8080
+```
+
+```bash
+curl localhost:8080/readyz   # {"checks":{"cache":"ok","database":"ok"},"status":"ok"}
+```
+
+| Comando          | O que faz                                                         |
+| ---------------- | ----------------------------------------------------------------- |
+| `make up`/`down` | Sobe/para os serviços do `compose.yaml`                           |
+| `make migrate`   | Aplica as migrações (goose)                                       |
+| `make gen`       | Regenera sqlc, código Go do OpenAPI e o cliente TypeScript        |
+| `make lint`      | Biome + gofumpt + golangci-lint                                   |
+| `make test`      | Testes de Go (com Docker: PostgreSQL e Valkey reais) e do pnpm    |
+| `make check`     | Tudo o que o CI exige. **Rode antes de dar push na `main`.**      |
+
+Detalhes e variáveis em [`apps/api/README.md`](apps/api/README.md).
 
 ## Scripts (`apps/web`)
 
@@ -65,9 +93,10 @@ O build avisa no terminal enquanto houver dado provisório. O que falta trocar:
 
 ## Documentação
 
-- [Arquitetura](docs/arquitetura.md) — estrutura, stack e backend planejado
+- [Arquitetura](docs/arquitetura.md) — estrutura, stack e backend
   (Go, `postgres:19-alpine`, `valkey/valkey:9-alpine`).
 - [Contrato da API](docs/api-contrato.md) — o que o front já espera do backend.
 - [Plano do backend e do painel](docs/plano-backend-admin.md) — o que será
-  implementado no `apps/api` e no painel administrativo, por fases.
+  implementado no `apps/api` e no painel administrativo, por fases (a Fase 0
+  está pronta).
 - [Design](DESIGN.md) — sistema visual.

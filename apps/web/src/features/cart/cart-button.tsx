@@ -1,8 +1,8 @@
 "use client";
 
+import { Button } from "@perola-atelie/ui/components/button";
+import { cn } from "@perola-atelie/ui/lib/utils";
 import { ShoppingBagIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { useCart } from "./cart-provider";
 
 /** Ícone do carrinho no cabeçalho, com contador e animação a cada item novo. */

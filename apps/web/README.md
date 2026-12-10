@@ -11,8 +11,7 @@ src/
 ├── components/
 │   ├── layout/          Cabeçalho, rodapé, menu do celular, botão do WhatsApp
 │   ├── sections/        Uma seção da página por arquivo (hero, produtos, FAQ…)
-│   ├── shared/          Enfeites, ilustrações, Reveal, efeitos de rolagem
-│   └── ui/              shadcn/ui
+│   └── shared/          Enfeites, ilustrações, Reveal, efeitos de rolagem
 ├── config/              Dados do ateliê (site.ts), variáveis de ambiente
 ├── content/             Toda a copy da página (landing.ts) e a navegação
 ├── features/
@@ -25,7 +24,10 @@ e2e/                     Testes Playwright (fluxos, SEO, acessibilidade)
 
 Para mudar um texto, edite `src/content/landing.ts`. Para mudar telefone ou
 redes sociais, `src/config/site.ts`. Para mudar cor ou fonte, os tokens em
-`src/app/globals.css` (documentados no `DESIGN.md` da raiz).
+`packages/ui/src/styles/tokens.css` (documentados no `DESIGN.md` da raiz); o
+`src/app/globals.css` guarda só o que é da landing (bico de crochê, animações,
+rolagem). Componentes shadcn (`Button`, `Input`, `Sheet`…) vêm de
+`@perola-atelie/ui/components/*`.
 
 ## Testes
 

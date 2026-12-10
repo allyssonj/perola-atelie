@@ -1,0 +1,24 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "radix-nova",
+  "rsc": true,
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/styles/tokens.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "lucide",
+  "rtl": false,
+  "aliases": {
+    "components": "@perola-atelie/ui/components",
+    "utils": "@perola-atelie/ui/lib/utils",
+    "ui": "@perola-atelie/ui/components",
+    "lib": "@perola-atelie/ui/lib",
+    "hooks": "@perola-atelie/ui/hooks"
+  },
+  "menuColor": "default",
+  "menuAccent": "subtle"
+}

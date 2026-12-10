@@ -1,0 +1,54 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - contextcheck
+    - copyloopvar
+    - errorlint
+    - gosec
+    - noctx
+    - nilerr
+    - nolintlint
+    - perfsprint
+    - sloglint
+    - testifylint
+    - unconvert
+    - usestdlibvars
+    - wastedassign
+  settings:
+    sloglint:
+      no-mixed-args: true
+      context: scope
+    gosec:
+      excludes:
+        - G104 # coberto pelo errcheck
+  exclusions:
+    generated: lax
+    paths:
+      - api/gen
+      - db/gen
+    rules:
+      - path: _test\.go
+        linters:
+          - gosec
+          - noctx
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/allyssonj/perola-atelie
+  exclusions:
+    generated: lax
+    paths:
+      - api/gen
+      - db/gen

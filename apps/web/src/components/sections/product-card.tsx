@@ -1,3 +1,4 @@
+import { cn } from "@perola-atelie/ui/lib/utils";
 import Image from "next/image";
 import { Bow, Heart, Sparkle } from "@/components/shared/ornaments";
 import { SousplatArt } from "@/components/shared/sousplat-art";
@@ -6,7 +7,6 @@ import { AddToCartButton } from "@/features/cart/add-to-cart-button";
 import { buildOrderMessage } from "@/features/products/order-message";
 import type { Product } from "@/features/products/schema";
 import { formatBRL } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 const tags: Record<Product["kind"], string> = {
   kit: "Pronto para presentear",

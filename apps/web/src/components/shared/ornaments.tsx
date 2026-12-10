@@ -1,5 +1,5 @@
+import { cn } from "@perola-atelie/ui/lib/utils";
 import type { SVGProps } from "react";
-import { cn } from "@/lib/utils";
 
 /**
  * Enfeites da marca. São todos decorativos: ficam fora da árvore de

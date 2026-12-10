@@ -1,5 +1,8 @@
+import {
+  Button,
+  type buttonVariants,
+} from "@perola-atelie/ui/components/button";
 import type { VariantProps } from "class-variance-authority";
-import { Button, type buttonVariants } from "@/components/ui/button";
 import { defaultWhatsAppMessage, whatsappLink } from "@/config/site";
 import { WhatsAppIcon } from "./brand-icons";
 

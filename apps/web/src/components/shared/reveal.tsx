@@ -1,7 +1,7 @@
 "use client";
 
+import { cn } from "@perola-atelie/ui/lib/utils";
 import { useEffect, useRef } from "react";
-import { cn } from "@/lib/utils";
 
 type RevealProps = {
   children: React.ReactNode;

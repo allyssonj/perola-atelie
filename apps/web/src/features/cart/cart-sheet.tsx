@@ -1,10 +1,6 @@
 "use client";
 
-import { MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { WhatsAppIcon } from "@/components/shared/brand-icons";
-import { Bow } from "@/components/shared/ornaments";
-import { SousplatArt } from "@/components/shared/sousplat-art";
-import { Button } from "@/components/ui/button";
+import { Button } from "@perola-atelie/ui/components/button";
 import {
   Sheet,
   SheetContent,
@@ -12,7 +8,11 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
+} from "@perola-atelie/ui/components/sheet";
+import { MinusIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { WhatsAppIcon } from "@/components/shared/brand-icons";
+import { Bow } from "@/components/shared/ornaments";
+import { SousplatArt } from "@/components/shared/sousplat-art";
 import { whatsappLink } from "@/config/site";
 import { formatBRL } from "@/lib/format";
 import { useSheetHashLink } from "@/lib/use-sheet-hash-link";

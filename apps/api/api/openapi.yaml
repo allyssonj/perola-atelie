@@ -1,0 +1,238 @@
+openapi: 3.0.3
+info:
+  title: API da Pérola Ateliê
+  version: 0.1.0
+  description: |
+    Contrato da API. É a fonte da verdade: dele saem o servidor em Go
+    (`apps/api/api/gen`) e o cliente TypeScript (`packages/api-client`).
+
+    O navegador nunca chama esta API: só os servidores dos apps Next, pela rede
+    privada, com o cabeçalho `X-Internal-Token`.
+
+    - JSON em `camelCase`, datas em ISO 8601 UTC, dinheiro em centavos inteiros.
+    - Erros em `application/problem+json` (RFC 9457).
+servers:
+  - url: http://localhost:8080
+    description: Desenvolvimento
+
+security:
+  - InternalToken: []
+
+tags:
+  - name: Sistema
+    description: Sondas e estado do serviço.
+
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      tags: [Sistema]
+      summary: A API está de pé
+      description: Sonda de vida. Não consulta dependências e não exige credencial.
+      security: []
+      responses:
+        "200":
+          description: O processo responde.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+
+  /readyz:
+    get:
+      operationId: getReadyz
+      tags: [Sistema]
+      summary: A API pode receber tráfego
+      description: |
+        Sonda de prontidão: confirma PostgreSQL e Valkey. Responde 503 quando
+        alguma dependência falha e durante o desligamento. Não exige credencial.
+      security: []
+      responses:
+        "200":
+          description: Todas as dependências responderam.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        "503":
+          description: Alguma dependência falhou ou a API está desligando.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+
+  /v1/status:
+    get:
+      operationId: getStatus
+      tags: [Sistema]
+      summary: Estado da API para os apps Next
+      description: |
+        Confirma que a credencial interna vale e que o banco responde. Serve de
+        teste de integração entre `apps/web`, `apps/admin` e a API.
+      responses:
+        "200":
+          description: Estado atual.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Status"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    InternalToken:
+      type: apiKey
+      in: header
+      name: X-Internal-Token
+      description: |
+        Segredo compartilhado entre os servidores do Next e a API. Com ele válido,
+        a API confia em `X-Forwarded-For` (último IP da lista) e em `X-Request-ID`.
+
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          type: string
+          enum: [ok, unavailable, shutting_down]
+        checks:
+          $ref: "#/components/schemas/ReadinessChecks"
+
+    ReadinessChecks:
+      type: object
+      description: Resultado de cada dependência.
+      required: [database, cache]
+      properties:
+        database:
+          $ref: "#/components/schemas/CheckResult"
+        cache:
+          $ref: "#/components/schemas/CheckResult"
+
+    CheckResult:
+      type: string
+      enum: [ok, fail, skipped]
+
+    Status:
+      type: object
+      required: [status, environment, version, serverTime]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        environment:
+          type: string
+          description: Valor de `APP_ENV` (development, test ou production).
+          example: development
+        version:
+          type: string
+          example: 0.1.0
+        serverTime:
+          type: string
+          format: date-time
+          description: Hora do banco de dados, em UTC.
+
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          example: document
+        code:
+          type: string
+          example: invalid_cnpj
+        message:
+          type: string
+          example: CNPJ inválido.
+
+    Problem:
+      type: object
+      description: Erro no formato RFC 9457.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://perolaatelie.com.br/erros/validacao
+        title:
+          type: string
+          example: Dados inválidos
+        status:
+          type: integer
+          example: 422
+        detail:
+          type: string
+        requestId:
+          type: string
+          example: 0196f1c2-7a3b-7c1e-9d4f-2b8e6a1c5d30
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+
+  responses:
+    BadRequest:
+      description: JSON malformado ou fora do formato.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unauthorized:
+      description: Sem credencial interna ou sem sessão válida.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: Sem a permission exigida.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: Não existe (ou foi excluído).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: Conflito (slug duplicado, registro em uso, estoque insuficiente).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unprocessable:
+      description: Validação de campo.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyRequests:
+      description: Limite de requisições excedido.
+      headers:
+        Retry-After:
+          description: Segundos até poder tentar de novo.
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    InternalError:
+      description: Erro inesperado.
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"

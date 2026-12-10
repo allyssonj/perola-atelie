@@ -1,8 +1,8 @@
 # Plano — backend em Go e painel administrativo
 
 Plano de implementação do `apps/api` (Go) e do painel administrativo da Pérola
-Ateliê. **Nada daqui está implementado ainda.** Versões de bibliotecas
-conferidas em 09/12/2026.
+Ateliê. **Fase 0 (fundação) implementada em 10/12/2026**; as demais fases ainda
+não. Versões de bibliotecas conferidas em 09/12/2026.
 
 Sumário:
 
@@ -803,20 +803,52 @@ Um fluxo por app, disparado em push na `main`, rodando os portões da seção 13
 Tamanho relativo: **P** (pequena), **M** (média), **G** (grande). Cada fase
 termina com a `main` verde no CI.
 
-### Fase 0 — Fundação (M)
+### Fase 0 — Fundação (M) — concluída em 10/12/2026
 
-- [ ] `pnpm-workspace.yaml` na raiz; extrair tokens e componentes base para
+- [x] `pnpm-workspace.yaml` na raiz; extrair tokens e componentes base para
       `packages/ui` sem mudar a landing visualmente
-- [ ] `compose.yaml`, `Makefile`, `.env.example` da API
-- [ ] `apps/api`: configuração, log, servidor HTTP, `healthz`/`readyz`,
+- [x] `compose.yaml`, `Makefile`, `.env.example` da API
+- [x] `apps/api`: configuração, log, servidor HTTP, `healthz`/`readyz`,
       desligamento gracioso, `problem+json`, `request_id`
-- [ ] Conexão com PostgreSQL e Valkey; `goose` e `sqlc` funcionando
-- [ ] Pipeline do OpenAPI: `oapi-codegen` (Go) e `packages/api-client` (TS)
-- [ ] Middleware do `X-Internal-Token` e leitura do IP real
-- [ ] Infra de testes com `testcontainers-go`; `golangci-lint`; CI dos apps
+- [x] Conexão com PostgreSQL e Valkey; `goose` e `sqlc` funcionando
+- [x] Pipeline do OpenAPI: `oapi-codegen` (Go) e `packages/api-client` (TS)
+- [x] Middleware do `X-Internal-Token` e leitura do IP real
+- [x] Infra de testes com `testcontainers-go`; `golangci-lint`; CI dos apps
 
 Pronto quando: `make up && make dev` sobe tudo, `GET /readyz` responde 200 e o
 CI passa.
+
+Como ficou (e o que difere do plano original):
+
+- **`packages/ui`** recebeu tokens (`styles/tokens.css`), a base do Tailwind,
+  `cn` e os componentes shadcn (`button`, `input`, `label`, `textarea`,
+  `sheet`). Os **enfeites** (`ornaments`, `sousplat-art`, `logo`, animações de
+  rolagem) continuaram em `apps/web`: o painel não usa enfeites (ver seção 12) e
+  mover agora só criaria acoplamento. Se o painel precisar de algum, ele sobe
+  para o pacote nesse momento. A equivalência visual foi conferida comparando o
+  CSS gerado antes e depois (mesmas regras) e rodando os 90 testes E2E.
+- **`apps/admin`** não foi criado na Fase 0 (não consta nos itens dela); nasce
+  na Fase 2, quando o login precisa dele.
+- **Rota `GET /v1/status`** (não estava no plano): exige o `X-Internal-Token` e
+  consulta o banco pela query sqlc `ServerTime`. Serve de teste de integração
+  entre os apps Next e a API e prova a cadeia OpenAPI → Go → sqlc → TypeScript.
+- **Token interno "seguro por padrão"**: toda rota exige o token, exceto as que
+  o OpenAPI declara com `security: []` (hoje `/healthz` e `/readyz`). Um teste
+  percorre todas as operações do contrato e falha se alguma pública não estiver
+  na lista permitida.
+- **IP real**: com token válido, vale a **última** entrada válida de
+  `X-Forwarded-For` (a mais próxima, mais difícil de forjar). Os apps Next devem
+  enviar o IP do visitante nesse cabeçalho. Sem token, o cabeçalho é ignorado.
+- **`make seed`** existe, mas só avisa que o seed do super admin entra na Fase 3.
+- **Migração `00001_foundation`**: extensões `citext`, `unaccent`, `pg_trgm` e
+  a função `set_updated_at()` (gatilho padrão de `updated_at`). As tabelas
+  começam na Fase 1.
+- **Go**: `go 1.27` com `toolchain go1.27.5`; ferramentas (`sqlc`,
+  `oapi-codegen`, `goose`, `govulncheck`, `gofumpt`, `golangci-lint`) fixadas
+  pela diretiva `tool` e chamadas com `go tool <nome>`.
+- **Testes de integração** usam o contêiner `postgres:19-alpine` (banco modelo
+  migrado uma vez, clonado por teste) e `valkey/valkey:9-alpine`. `go test
+  -short` pula esses testes.
 
 ### Fase 1 — Formulário de contato (P)
 

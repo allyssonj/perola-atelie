@@ -1,0 +1,73 @@
+name: API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "packages/api-client/**"
+      - "compose.yaml"
+      - "Makefile"
+      - ".github/workflows/api.yml"
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "packages/api-client/**"
+      - "compose.yaml"
+      - "Makefile"
+      - ".github/workflows/api.yml"
+
+concurrency:
+  group: api-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # O cliente TypeScript é gerado do OpenAPI: precisa do pnpm para conferir o código gerado.
+      - name: Instalar dependências do pnpm
+        run: pnpm install --frozen-lockfile
+        working-directory: .
+
+      - name: Formatação (gofumpt)
+        run: test -z "$(go tool gofumpt -l .)" || (go tool gofumpt -l . && exit 1)
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        run: go tool golangci-lint run ./...
+
+      - name: Código gerado em dia (sqlc, OpenAPI e cliente TypeScript)
+        run: make -C ../.. gen-check
+
+      - name: govulncheck
+        run: go tool govulncheck ./...
+
+      # O Docker já vem instalado no runner: testcontainers sobe PostgreSQL 19 e Valkey 9 reais.
+      - name: Testes (race, ordem aleatória)
+        run: go test -race -shuffle=on -count=1 ./...
+
+      - name: Build da imagem Docker
+        run: docker build --build-arg VERSION=${{ github.sha }} -t perola-api:ci .

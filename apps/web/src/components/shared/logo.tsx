@@ -1,5 +1,5 @@
+import { cn } from "@perola-atelie/ui/lib/utils";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
 
 type LogoProps = {
   className?: string;

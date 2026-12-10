@@ -1,4 +1,4 @@
-import { cn } from "@/lib/utils";
+import { cn } from "@perola-atelie/ui/lib/utils";
 
 const CENTER = 200;
 

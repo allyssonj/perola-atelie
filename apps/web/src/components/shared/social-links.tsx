@@ -1,5 +1,5 @@
+import { cn } from "@perola-atelie/ui/lib/utils";
 import { type SocialNetwork, siteConfig } from "@/config/site";
-import { cn } from "@/lib/utils";
 import { FacebookIcon, InstagramIcon } from "./brand-icons";
 
 const icons: Record<SocialNetwork, typeof InstagramIcon> = {

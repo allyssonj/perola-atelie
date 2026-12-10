@@ -1,0 +1,46 @@
+# Serviços de apoio para desenvolvimento local. A API e os apps Next rodam fora
+# do Docker (make dev, pnpm dev). Portas só em 127.0.0.1.
+name: perola-atelie
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_DB: perola
+      POSTGRES_USER: perola
+      POSTGRES_PASSWORD: perola
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # A imagem 18+ guarda os dados em um subdiretório versionado de /var/lib/postgresql.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U perola -d perola"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:9-alpine
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Caixa de e-mail de desenvolvimento: SMTP em 1025, interface em http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

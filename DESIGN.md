@@ -1,7 +1,7 @@
 # DESIGN.md — Pérola Ateliê
 
 Sistema de design da landing page. Os valores daqui são os mesmos de
-`apps/web/src/app/globals.css`; nos componentes use sempre o **nome** do token
+`packages/ui/src/styles/tokens.css` (compartilhado entre os apps); nos componentes use sempre o **nome** do token
 (`bg-primary`, `text-muted-foreground`), nunca o valor cru.
 
 ## Direção
@@ -83,7 +83,7 @@ corrido, rótulo de campo ou botão.
 ## Enfeites
 
 Todos em `src/components/shared/ornaments.tsx` (SVG próprio, `aria-hidden`) e
-em classes do `globals.css`:
+em classes do `apps/web/src/app/globals.css`:
 
 | Enfeite                         | Onde fica                                         |
 | ------------------------------- | ------------------------------------------------- |
@@ -101,7 +101,7 @@ borda em bico e poá, não ganha mais um elemento flutuante.
 
 ## Componentes
 
-- **Botão** (`components/ui/button.tsx`): `default` (rosa), `whatsapp` (verde),
+- **Botão** (`packages/ui/src/components/button.tsx`): `default` (rosa), `whatsapp` (verde),
   `outline`, `secondary`, `ghost`, `link`. Altura mínima de 44px (`h-11`);
   `lg` é maior, para as ações principais. Foco sempre visível, com anel em `ring`.
 - **Campos**: pílula com borda `input`, rótulo sempre visível acima, erro em

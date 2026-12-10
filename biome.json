@@ -9,13 +9,15 @@
     "ignoreUnknown": true,
     "includes": [
       "**",
-      "!node_modules",
-      "!.next",
-      "!dist",
-      "!build",
-      "!test-results",
-      "!playwright-report",
-      "!next-env.d.ts"
+      "!**/node_modules",
+      "!**/.next",
+      "!**/dist",
+      "!**/build",
+      "!**/test-results",
+      "!**/playwright-report",
+      "!**/next-env.d.ts",
+      "!apps/api",
+      "!packages/api-client/src/schema.d.ts"
     ]
   },
   "formatter": {
@@ -47,7 +49,7 @@
   },
   "overrides": [
     {
-      "includes": ["src/app/globals.css"],
+      "includes": ["**/src/app/globals.css", "**/src/styles/tokens.css"],
       "linter": {
         "rules": {
           "complexity": {

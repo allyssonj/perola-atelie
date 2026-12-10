@@ -1,3 +1,4 @@
+import { Button } from "@perola-atelie/ui/components/button";
 import { ArrowDownIcon } from "lucide-react";
 import {
   Bow,
@@ -7,7 +8,6 @@ import {
 } from "@/components/shared/ornaments";
 import { CupArt, SousplatArt } from "@/components/shared/sousplat-art";
 import { WhatsAppLink } from "@/components/shared/whatsapp-link";
-import { Button } from "@/components/ui/button";
 import { hero } from "@/content/landing";
 
 export function Hero() {
