@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: perola
       POSTGRES_PASSWORD: perola
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${PG_HOST_PORT:-5432}:5432"
     volumes:
       # A imagem 18+ guarda os dados em um subdiretório versionado de /var/lib/postgresql.
       - pgdata:/var/lib/postgresql
@@ -23,7 +23,7 @@ services:
   valkey:
     image: valkey/valkey:9-alpine
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${VALKEY_HOST_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 5s
@@ -34,13 +34,61 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports:
-      - "127.0.0.1:1025:1025"
-      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:${SMTP_HOST_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_HOST_PORT:-8025}:8025"
     healthcheck:
       test: ["CMD", "/mailpit", "readyz"]
       interval: 5s
       timeout: 3s
       retries: 10
 
+  # Só no `pnpm dev` (scripts/dev.sh): API em contêiner, sem precisar de Go na máquina.
+  api:
+    profiles: [dev]
+    image: golang:1.27-alpine
+    working_dir: /src
+    command:
+      - sh
+      - -c
+      - go run ./cmd/api migrate up && go run ./cmd/api seed && exec go run ./cmd/api serve
+    env_file: apps/api/.env.example
+    environment:
+      GOTOOLCHAIN: auto
+      HTTP_ADDR: 0.0.0.0:8080
+      DATABASE_URL: postgres://perola:perola@postgres:5432/perola?sslmode=disable
+      VALKEY_URL: valkey://valkey:6379
+      SMTP_HOST: mailpit
+      SEED_SUPER_ADMIN_NAME: ${SEED_SUPER_ADMIN_NAME:-Dev}
+      SEED_SUPER_ADMIN_EMAIL: ${SEED_SUPER_ADMIN_EMAIL:-dev@perola.test}
+      STORAGE_DISK_PATH: /data/media
+      # O site roda fora do Docker, na porta 3001 do scripts/dev.sh.
+      WEB_REVALIDATE_URL: http://host.docker.internal:3001/api/revalidate
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./apps/api:/src:ro
+      - gomod:/go/pkg/mod
+      - gocache:/root/.cache/go-build
+      - media:/data/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 5
+      # A primeira subida baixa os módulos e compila tudo.
+      start_period: 10m
+
 volumes:
   pgdata:
+  gomod:
+  gocache:
+  media:

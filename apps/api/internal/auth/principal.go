@@ -6,10 +6,11 @@ import (
 	dbgen "github.com/allyssonj/perola-atelie/apps/api/db/gen"
 )
 
-// Principal é quem fez a requisição: o usuário e a sessão que o identificou.
+// Principal é quem fez a requisição: o usuário, a sessão e o que ele pode.
 type Principal struct {
 	User    dbgen.User
 	Session dbgen.Session
+	Access  Access
 }
 
 // Restricted diz se a sessão só pode configurar o 2FA.

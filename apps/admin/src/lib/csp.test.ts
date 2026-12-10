@@ -15,5 +15,10 @@ describe("buildCsp", () => {
 
   it("libera eval só em desenvolvimento", () => {
     expect(buildCsp("x", true)).toContain("'unsafe-eval'");
+    expect(
+      buildCsp("x", false, "midia.exemplo.com, http://localhost:8080/media"),
+    ).toContain(
+      "img-src 'self' data: blob: https://midia.exemplo.com http://localhost:8080",
+    );
   });
 });

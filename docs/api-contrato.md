@@ -42,6 +42,18 @@ Comportamento do site: resposta diferente de 2xx, timeout de 5 s, JSON fora do
 contrato ou lista vazia fazem o site voltar ao catálogo local. O resultado fica
 em cache por até 1 hora (tag `products`).
 
+A API devolve só o que está publicado e ativo, com alguma variação ativa e, se
+controla estoque sem ser sob encomenda, com saldo (`available` vem sempre
+`true`). `priceCents` é o menor preço entre as variações ativas. A resposta fica
+em cache no Valkey e é descartada a cada mudança no catálogo.
+
+## `POST /api/revalidate` (no site)
+
+Chamada pela API, em segundo plano, quando o catálogo muda. Cabeçalho
+`Authorization: Bearer <WEB_REVALIDATE_TOKEN>`, sem corpo. `204` quando o cache
+`products` foi descartado; `401` sem o segredo certo. Se o site estiver fora do
+ar, a API tenta de novo (até 8 vezes).
+
 ## `POST /v1/contact-messages`
 
 Recebe o formulário de contato. Quem chama é o servidor do Next (Server Action),
@@ -115,7 +127,7 @@ só confia nesses dois cabeçalhos quando o token interno é válido.
 | `login` | `POST /v1/auth/login` | não | `200` `LoginResult`; `401` genérico (senha errada, e-mail inexistente, conta inativa ou bloqueada); `429` |
 | `loginTwoFactor` | `POST /v1/auth/login/2fa` | não | `200` `LoginResult`; `401` (código errado, desafio expirado ou esgotado) |
 | `logout` | `POST /v1/auth/logout` | sim (também restrita) | `204` |
-| `getMe` | `GET /v1/auth/me` | sim (também restrita) | `200` `{ user, session }` |
+| `getMe` | `GET /v1/auth/me` | sim (também restrita) | `200` `{ user, session, permissions }`; `user.roles` traz as roles ativas |
 | `forgotPassword` | `POST /v1/auth/password/forgot` | não | `202` sempre (não revela se o e-mail existe); `429` |
 | `resetPassword` | `POST /v1/auth/password/reset` | não | `204`; `422` token inválido/vencido ou senha fora da política |
 | `acceptInvite` | `POST /v1/auth/invite/accept` | não | `204`; `422` igual à redefinição |
@@ -138,3 +150,28 @@ só confia nesses dois cabeçalhos quando o token interno é válido.
 Sessão ausente, inválida, expirada ou revogada: `401` `problem+json`.
 Erros de senha trazem `errors[].code` (`password_too_short`, `password_too_long`,
 `password_common`, `password_personal`, `password_pattern`, `incorrect_password`).
+
+## Painel (`/v1/admin/*`)
+
+Contrato oficial: `apps/api/api/openapi.yaml`. Além do token interno e da
+sessão, cada operação exige a permission declarada em `x-permission` (`403` sem
+ela ou com sessão restrita).
+
+| Recurso | Rotas | Quem |
+| ------- | ----- | ---- |
+| Atributos | `GET`/`POST /attributes` · `GET`/`PUT`/`DELETE /attributes/{id}` | `attributes.*` |
+| Produtos | `GET`/`POST /products` · `GET`/`PUT`/`DELETE /products/{id}` · `GET /products/attributes` · `PUT /products/{id}/publication` · `POST`/`PUT /products/{id}/images` · `DELETE /products/{id}/images/{imageId}` | `products.*` |
+| Mensagens | `GET /contact-messages` · `GET`/`PATCH`/`DELETE /contact-messages/{id}` | `contact-messages.*` |
+| Fornecedores | `GET`/`POST /suppliers` · `GET`/`PUT`/`DELETE /suppliers/{id}` | `suppliers.*` |
+| Estoque | `GET /stock` (posição) · `GET /stock/{id}` (extrato da variação) | `stock.view` |
+| Movimentações | `GET /stock-movements` · `GET /stock-movements/options` · `POST /stock-movements/entries` · `/exits` · `/adjustments` · `GET`/`PATCH /stock-movements/{id}` · `POST /stock-movements/{id}/reversal` | `stock-movements.*` |
+| Dashboard | `GET /dashboard?days=7\|30\|90` (blocos conforme a permission; cache de 30 s) | `dashboard.view` |
+| Usuários | `GET`/`POST /users` · `GET`/`PUT`/`DELETE /users/{id}` · `POST /users/{id}/invite` · `POST /users/{id}/reset-2fa` · `DELETE /users/{id}/sessions` | super admin |
+| Roles | `GET`/`POST /roles` · `GET`/`PUT`/`DELETE /roles/{id}` | super admin |
+| Permissions | `GET /permissions` · `GET /permissions/{id}` | super admin |
+| Auditoria | `GET /audit-logs` · `GET /audit-logs/{id}` | super admin |
+
+Listas aceitam `page`, `perPage` (até 100), `q`, `sort` (`campo` ou `-campo`) e
+os filtros do recurso, e respondem `{ data, meta: { page, perPage, total,
+totalPages } }`. `404` registro inexistente; `409` conflito (nome em uso, role
+com usuários, último super admin); `422` dados inválidos, com `errors[]`.

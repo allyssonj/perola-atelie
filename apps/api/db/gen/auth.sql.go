@@ -34,18 +34,6 @@ func (q *Queries) ConsumeTOTPStep(ctx context.Context, arg ConsumeTOTPStepParams
 	return result.RowsAffected(), nil
 }
 
-const countActiveSuperAdmins = `-- name: CountActiveSuperAdmins :one
-SELECT count(*) FROM users
-WHERE is_super_admin AND status = 'active' AND deleted_at IS NULL
-`
-
-func (q *Queries) CountActiveSuperAdmins(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countActiveSuperAdmins)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countUnusedRecoveryCodes = `-- name: CountUnusedRecoveryCodes :one
 SELECT count(*) FROM user_recovery_codes WHERE user_id = $1 AND used_at IS NULL
 `
@@ -105,17 +93,16 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 
 const createUser = `-- name: CreateUser :one
 
-INSERT INTO users (name, email, status, is_super_admin, created_by)
-VALUES ($1, $2, $3, $4, $5)
-RETURNING id, name, email, password_hash, status, is_super_admin, totp_secret_enc, totp_enabled_at, totp_last_step, failed_login_count, locked_until, last_login_at, created_by, created_at, updated_at, deleted_at
+INSERT INTO users (name, email, status, created_by)
+VALUES ($1, $2, $3, $4)
+RETURNING id, name, email, password_hash, status, totp_secret_enc, totp_enabled_at, totp_last_step, failed_login_count, locked_until, last_login_at, created_by, created_at, updated_at, deleted_at
 `
 
 type CreateUserParams struct {
-	Name         string
-	Email        string
-	Status       string
-	IsSuperAdmin bool
-	CreatedBy    uuid.NullUUID
+	Name      string
+	Email     string
+	Status    string
+	CreatedBy uuid.NullUUID
 }
 
 // ---------------------------------------------------------------- usuários
@@ -124,7 +111,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.Name,
 		arg.Email,
 		arg.Status,
-		arg.IsSuperAdmin,
 		arg.CreatedBy,
 	)
 	var i User
@@ -134,7 +120,6 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Email,
 		&i.PasswordHash,
 		&i.Status,
-		&i.IsSuperAdmin,
 		&i.TotpSecretEnc,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
@@ -251,7 +236,7 @@ func (q *Queries) GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, name, email, password_hash, status, is_super_admin, totp_secret_enc, totp_enabled_at, totp_last_step, failed_login_count, locked_until, last_login_at, created_by, created_at, updated_at, deleted_at FROM users WHERE email = $1 AND deleted_at IS NULL
+SELECT id, name, email, password_hash, status, totp_secret_enc, totp_enabled_at, totp_last_step, failed_login_count, locked_until, last_login_at, created_by, created_at, updated_at, deleted_at FROM users WHERE email = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -263,7 +248,6 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Email,
 		&i.PasswordHash,
 		&i.Status,
-		&i.IsSuperAdmin,
 		&i.TotpSecretEnc,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
@@ -279,7 +263,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByEmailForUpdate = `-- name: GetUserByEmailForUpdate :one
-SELECT id, name, email, password_hash, status, is_super_admin, totp_secret_enc, totp_enabled_at, totp_last_step, failed_login_count, locked_until, last_login_at, created_by, created_at, updated_at, deleted_at FROM users WHERE email = $1 AND deleted_at IS NULL FOR UPDATE
+SELECT id, name, email, password_hash, status, totp_secret_enc, totp_enabled_at, totp_last_step, failed_login_count, locked_until, last_login_at, created_by, created_at, updated_at, deleted_at FROM users WHERE email = $1 AND deleted_at IS NULL FOR UPDATE
 `
 
 func (q *Queries) GetUserByEmailForUpdate(ctx context.Context, email string) (User, error) {
@@ -291,7 +275,6 @@ func (q *Queries) GetUserByEmailForUpdate(ctx context.Context, email string) (Us
 		&i.Email,
 		&i.PasswordHash,
 		&i.Status,
-		&i.IsSuperAdmin,
 		&i.TotpSecretEnc,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
@@ -307,7 +290,7 @@ func (q *Queries) GetUserByEmailForUpdate(ctx context.Context, email string) (Us
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, name, email, password_hash, status, is_super_admin, totp_secret_enc, totp_enabled_at, totp_last_step, failed_login_count, locked_until, last_login_at, created_by, created_at, updated_at, deleted_at FROM users WHERE id = $1 AND deleted_at IS NULL
+SELECT id, name, email, password_hash, status, totp_secret_enc, totp_enabled_at, totp_last_step, failed_login_count, locked_until, last_login_at, created_by, created_at, updated_at, deleted_at FROM users WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -319,7 +302,6 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Email,
 		&i.PasswordHash,
 		&i.Status,
-		&i.IsSuperAdmin,
 		&i.TotpSecretEnc,
 		&i.TotpEnabledAt,
 		&i.TotpLastStep,
@@ -390,6 +372,46 @@ func (q *Queries) InvalidateUserTokens(ctx context.Context, arg InvalidateUserTo
 	return err
 }
 
+const listActiveRolesOfUser = `-- name: ListActiveRolesOfUser :many
+
+SELECT r.id, r.label, r.slug, r.status, r.description, r.is_system, r.require_2fa, r.created_at, r.updated_at, r.deleted_at FROM roles r
+JOIN user_roles ur ON ur.role_id = r.id
+WHERE ur.user_id = $1 AND r.status = 'active' AND r.deleted_at IS NULL
+ORDER BY r.label
+`
+
+// ------------------------------------------------------- acesso efetivo
+func (q *Queries) ListActiveRolesOfUser(ctx context.Context, userID uuid.UUID) ([]Role, error) {
+	rows, err := q.db.Query(ctx, listActiveRolesOfUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Role{}
+	for rows.Next() {
+		var i Role
+		if err := rows.Scan(
+			&i.ID,
+			&i.Label,
+			&i.Slug,
+			&i.Status,
+			&i.Description,
+			&i.IsSystem,
+			&i.Require2fa,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveSessions = `-- name: ListActiveSessions :many
 SELECT id, user_id, token_hash, expires_at, idle_expires_at, last_seen_at, restricted, ip, user_agent, revoked_at, created_at, updated_at FROM sessions
 WHERE user_id = $1 AND revoked_at IS NULL
@@ -428,6 +450,61 @@ func (q *Queries) ListActiveSessions(ctx context.Context, arg ListActiveSessions
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEffectivePermissions = `-- name: ListEffectivePermissions :many
+SELECT DISTINCT p.slug FROM permissions p
+JOIN role_permissions rp ON rp.permission_id = p.id
+JOIN roles r ON r.id = rp.role_id AND r.status = 'active' AND r.deleted_at IS NULL
+JOIN user_roles ur ON ur.role_id = r.id
+WHERE ur.user_id = $1 AND p.deprecated_at IS NULL AND NOT p.super_admin_only
+ORDER BY p.slug
+`
+
+// União das roles ativas. As exclusivas do super admin nunca vêm por vínculo.
+func (q *Queries) ListEffectivePermissions(ctx context.Context, userID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listEffectivePermissions, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil, err
+		}
+		items = append(items, slug)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPermissionSlugs = `-- name: ListPermissionSlugs :many
+SELECT slug FROM permissions WHERE deprecated_at IS NULL ORDER BY slug
+`
+
+// O super admin recebe o catálogo inteiro.
+func (q *Queries) ListPermissionSlugs(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listPermissionSlugs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil, err
+		}
+		items = append(items, slug)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

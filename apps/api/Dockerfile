@@ -18,7 +18,8 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/api /api
 
-ENV HTTP_ADDR=:8080
+# Sem isto a API aceitaria os segredos de desenvolvimento.
+ENV HTTP_ADDR=:8080 APP_ENV=production
 EXPOSE 8080
 USER nonroot:nonroot
 

@@ -1,8 +1,8 @@
 # Plano — backend em Go e painel administrativo
 
 Plano de implementação do `apps/api` (Go) e do painel administrativo da Pérola
-Ateliê. **Fase 0 (fundação) implementada em 10/12/2026**; as demais fases ainda
-não. Versões de bibliotecas conferidas em 09/12/2026.
+Ateliê. **Fases 0 a 7 implementadas** (10/12/2026). Da Fase 8 faltam os itens
+que dependem de servidor, contas e domínios reais (seção 16). Versões de bibliotecas conferidas em 09/12/2026.
 
 Sumário:
 
@@ -339,9 +339,9 @@ com † têm `deleted_at` (exclusão lógica).
 | `attributes` † | `name`, `slug`, `input_type` (`select`, `text`, `number`), `is_variant` (só `select`), `status`, `position` |
 | `attribute_options` † | `attribute_id`, `label`, `slug`, `color_hex`, `position`, `status` |
 | `products` † | `name`, `slug` (único), `kind` (`kit`, `avulso`), `summary`, `description`, `includes text[]`, `price_cents`, `made_to_order`, `track_stock`, `status` (`draft`, `active`, `inactive`), `published`, `published_at`, `position` |
-| `product_images` | `product_id`, `storage_key`, `alt`, `position`, `is_cover`, `width`, `height` |
+| `product_images` | `product_id`, `storage_key`, `alt`, `position` (a primeira é a capa), `width`, `height` |
 | `product_attribute_values` | `product_id`, `attribute_id`, `option_id` ou `value_text` (atributos descritivos, ex.: Material) |
-| `product_variants` † | `product_id`, `sku` (único), `name` (ex.: "Rosa / 15 cm"), `options_key` (único por produto), `price_cents` (sobrescreve o do produto), `stock_quantity` (`CHECK >= 0`), `min_stock`, `avg_cost_cents`, `status`, `is_default` |
+| `product_variants` † | `product_id`, `sku` (único), `options_key` (único por produto), `price_cents` (sobrescreve o do produto), `stock_quantity` (`CHECK >= 0`), `min_stock`, `avg_cost_cents`, `status`, `is_default` |
 | `variant_options` | `variant_id`, `attribute_id`, `option_id` |
 | `suppliers` † | `legal_name`, `trade_name`, `document_type` (`cpf`, `cnpj`), `document` (único quando preenchido), `contact_name`, `phone`, `email`, `zip`, `street`, `number`, `complement`, `district`, `city`, `state`, `notes`, `status` |
 
@@ -569,12 +569,11 @@ O catálogo vive no `openapi.yaml`: cada operação declara a permission exigida
 - Token do R2 restrito a leitura e escrita de objetos **daquele bucket**.
 - Um bucket por ambiente (`perola-dev`, `perola-prod`). Testes automatizados
   usam o driver de disco e não tocam no R2.
-- Chave do objeto com UUID (`produtos/<id-do-produto>/<uuid>.webp`): não dá
+- Chave do objeto com UUID (`produtos/<id-do-produto>/<uuid>.jpg` ou `.png`): não dá
   para adivinhar nem sobrescrever, e o arquivo pode ter cache longo.
 - Excluir a imagem no painel apaga o objeto por tarefa em segundo plano; uma
   tarefa periódica remove objetos sem registro no banco.
-- Conferir na documentação do R2, na Fase 4, a configuração de checksum
-  exigida pela versão do `aws-sdk-go-v2`.
+- Checksum do `aws-sdk-go-v2`: só quando a operação exige (`WhenRequired`).
 
 ### Fornecedores
 
@@ -961,67 +960,177 @@ Mailpit); `internal/auth` cobre o mesmo fluxo e os casos de borda via HTTP.
   `TOTP_ISSUER`, `ARGON2_*`, `SESSION_*`; só na CLI, `SEED_SUPER_ADMIN_NAME` e
   `SEED_SUPER_ADMIN_EMAIL`. Do painel: `API_URL` e `API_INTERNAL_TOKEN`.
 
-### Fase 3 — Roles, permissions e usuários (G)
+### Fase 3 — Roles, permissions e usuários (G) ✅
 
-- [ ] Migrações de `roles`, `permissions`, `role_permissions`, `user_roles`,
+- [x] Migrações de `roles`, `permissions`, `role_permissions`, `user_roles`,
       `audit_logs`
-- [ ] Catálogo de permissions no OpenAPI, sincronização e middleware
-- [ ] Teste que exige marca de permission em toda operação
-- [ ] Seed das roles `super-admin` e `admin`
-- [ ] **Kit de páginas padronizadas** (`components/resource`)
-- [ ] Páginas de usuários, roles, permissions e auditoria (só super admin)
-- [ ] Página de mensagens de contato
-- [ ] Menu lateral montado pelas permissions; página 403
+- [x] Catálogo de permissions no OpenAPI, sincronização e middleware
+- [x] Teste que exige marca de permission em toda operação
+- [x] Seed das roles `super-admin` e `admin`
+- [x] **Kit de páginas padronizadas** (`components/resource`)
+- [x] Páginas de usuários, roles, permissions e auditoria (só super admin)
+- [x] Página de mensagens de contato
+- [x] Menu lateral montado pelas permissions; página 403
 
 Pronto quando: um usuário com role sem `suppliers.create` não vê o botão, não
 abre `/fornecedores/novo` e recebe 403 direto na API.
 
-### Fase 4 — Catálogo (G)
+**Como ficou / desvios do plano**
 
-- [ ] Migrações de atributos, produtos, variações e imagens
-- [ ] CRUD de atributos e opções
-- [ ] CRUD de produtos com grade de variações
-- [ ] Upload de imagens para o R2 (`Storage`, regravação sem metadados)
-- [ ] Domínio de mídia em `MEDIA_HOSTS` do `apps/web` e do `apps/admin`
-- [ ] `GET /v1/products` público com cache; aviso de revalidação para a landing
-- [ ] Rota `/api/revalidate` no `apps/web`
+- **Pronto quando** foi demonstrado com `contact-messages.*` (fornecedores é da
+  Fase 5): `apps/admin/e2e-integration/permissions-flow.ts` e, no Go, a matriz
+  de autorização gerada do contrato (`internal/auth/rbac_test.go`).
+- **Catálogo** em `x-permission-catalog`, no topo do `openapi.yaml`. A
+  sincronização na partida dá à role `admin` as permissions novas que não são
+  exclusivas do super admin. **Não** é gerado o `permissions.ts` do painel: ele
+  usa os slugs como texto; gerar se um slug errado escapar dos testes.
+- **`dashboard.view` ainda não existe**: o início só exige login até a Fase 7.
+- **Permissions efetivas são lidas a cada requisição**, sem cache em Valkey:
+  mudança de role vale na hora.
+- **2FA por role** (`roles.require_2fa`), no lugar de `users.is_super_admin`
+  (migração 00005). Quem não tem role ativa não entra.
+- **Usuários**: excluir é soft delete com anonimização (inclusive nome e e-mail
+  já gravados na auditoria). Ninguém desativa a si mesmo, tira a própria role
+  de super admin ou troca o próprio e-mail. Reenviar convite, resetar 2FA e
+  encerrar sessões usam `users.reset-access`.
+- **Auditoria** grava na mesma transação da escrita; `audit_logs` não tem
+  `updated_at`. Nunca guarda senha, token, código nem corpo de mensagem.
+- **Busca** com `ILIKE`, sem índice trigram: suficiente para o volume atual.
+- **Painel**: a página "Sem permissão" responde 200 (o `forbidden()` do Next é
+  experimental); o aviso de alteração não salva não pega o botão "voltar"; os
+  filtros e formulários carregam até 100 roles, permissions e usuários. Não
+  foram criados `FilterToggle` nem `<Can>`: nada precisou deles.
+
+
+### Fase 4 — Catálogo (G) ✅
+
+- [x] Migrações de atributos, produtos, variações e imagens
+- [x] CRUD de atributos e opções
+- [x] CRUD de produtos com grade de variações
+- [x] Upload de imagens para o R2 (`Storage`, regravação sem metadados)
+- [x] Domínio de mídia em `MEDIA_HOSTS` do `apps/web` e do `apps/admin`
+- [x] `GET /v1/products` público com cache; aviso de revalidação para a landing
+- [x] Rota `/api/revalidate` no `apps/web`
 
 Pronto quando: cadastrar e publicar um produto com preço no painel faz ele
 aparecer com preço na landing, sem novo deploy.
 
-### Fase 5 — Fornecedores (P)
+**Como ficou / desvios do plano**
 
-- [ ] Migração e CRUD completo, com validação de CPF/CNPJ
+- **Pronto quando** é o `apps/admin/e2e-integration/catalog-flow.ts`: atributo,
+  produto com grade, foto, publicar, preço e foto na landing, tirar do site.
+- **R2 só foi testado contra um servidor falso.** Falta conferir com a conta
+  real (bucket, token e domínio) antes de publicar. O driver pede checksum só
+  quando a operação exige (`WhenRequired`).
+- **Fotos** saem em JPEG, ou PNG se houver transparência (a biblioteca padrão do
+  Go não grava WebP), com o lado maior em até 1600 px e a orientação do EXIF
+  aplicada. Aceita JPEG, PNG e WebP de até 10 MB, até 10 por produto.
+- **Sem `is_cover`** (a capa é a primeira foto) e **sem nome de variação** no
+  banco (é montado na leitura).
+- **Publicar é uma rota à parte** (`PUT .../publication`): criar e editar nunca
+  publicam, e só produto ativo pode ser publicado.
+- **Controla estoque**: enquanto não houver movimentação (Fase 6), o saldo é
+  zero e o produto que controla estoque e não é sob encomenda **não aparece no
+  site**.
+- **Landing sem produto publicado** continua mostrando o catálogo local.
+- Excluir produto é soft delete e mantém as fotos; excluir foto apaga o arquivo
+  por tarefa, e uma faxina diária remove arquivo sem registro com mais de 24 h.
+- Em produção a API só sobe com `STORAGE_DRIVER=r2` e `MEDIA_PUBLIC_URL` em
+  https.
+
+### Fase 5 — Fornecedores (P) ✅
+
+- [x] Migração e CRUD completo, com validação de CPF/CNPJ
 
 Pronto quando: as quatro páginas padrão funcionam com busca e filtros.
 
-### Fase 6 — Estoque (G)
+**Como ficou / desvios do plano**
 
-- [ ] Migrações de `stock_movements` e `stock_movement_items`
-- [ ] Entrada, saída, ajuste e estorno, com transação e trava
-- [ ] Custo médio e alerta de estoque mínimo
-- [ ] Posição de estoque e extrato por variação
-- [ ] Testes de concorrência (duas saídas simultâneas do mesmo item)
+- **CNPJ alfanumérico** (em vigor desde julho de 2026) é aceito, além do
+  numérico e do CPF. O tipo do documento sai do próprio número; o documento é
+  opcional e único entre os fornecedores não excluídos.
+- Telefone e CEP guardados só com números. Na auditoria o CPF vai mascarado e
+  as observações não vão.
+- A exclusão de fornecedor com movimentações responde 409 (ver Fase 6).
+
+### Fase 6 — Estoque (G) ✅
+
+- [x] Migrações de `stock_movements` e `stock_movement_items`
+- [x] Entrada, saída, ajuste e estorno, com transação e trava
+- [x] Custo médio e alerta de estoque mínimo
+- [x] Posição de estoque e extrato por variação
+- [x] Testes de concorrência (duas saídas simultâneas do mesmo item)
 
 Pronto quando: saídas concorrentes nunca deixam saldo negativo e a soma do
 razão é igual ao saldo em todos os testes.
 
-### Fase 7 — Dashboard (M)
+**Como ficou / desvios do plano**
 
-- [ ] Endpoint agregado com cache
-- [ ] Indicadores, gráfico e listas, respeitando as permissions
+- O razão é imutável também no banco: um gatilho recusa `UPDATE` e `DELETE` em
+  `stock_movement_items`.
+- **Permission nova `stock-movements.update`**, não prevista na seção 7: editar
+  as observações, a única parte editável de uma movimentação.
+- O **estorno** mantém o tipo e o motivo da original, com o sinal invertido.
+  Um estorno não é estornado.
+- O **extrato** é uma página própria (`/estoque/{id da variação}`), aberta pelo
+  saldo na tela do produto e pela posição de estoque.
+- No **ajuste**, itens com contagem igual ao saldo são ignorados; se todos
+  forem iguais, responde 409.
+- Excluir produto com saldo, ou desligar "controla estoque" com saldo, responde
+  409.
+- A data da movimentação não pode ser futura. Com data passada, grava o
+  meio-dia de Belém.
+- Os formulários carregam até 2000 variações de uma vez, sem busca no seletor.
+
+### Fase 7 — Dashboard (M) ✅
+
+- [x] Endpoint agregado com cache
+- [x] Indicadores, gráfico e listas, respeitando as permissions
 
 Pronto quando: cada role vê apenas os blocos dos módulos a que tem acesso.
 
-### Fase 8 — Preparação para produção (M)
+**Como ficou / desvios do plano**
 
-- [ ] Revisão de segurança (autenticação, autorização, cabeçalhos, uploads)
-- [ ] Tarefa de anonimização de mensagens
-- [ ] Imagens Docker, deploy, backup com restauração testada
+- `GET /v1/admin/dashboard?days=7|30|90` exige `dashboard.view`. Cada bloco só
+  vem para quem tem a permission de listar o módulo; sem `dashboard.view`, o
+  início mostra só a saudação.
+- Cache de 30 s no Valkey com todos os blocos; o recorte por permission é feito
+  a cada requisição. Os números podem atrasar até 30 s.
+- **Gráfico em CSS**, sem o `Chart` do shadcn (seção 12): uma dependência a menos
+  e a tela segue renderizada no servidor. Entradas para cima, saídas para baixo,
+  com tabela para leitor de tela.
+- O gráfico conta **unidades** de entradas e saídas, sem ajustes nem estornos.
+- Período de 7, 30 (padrão) ou 90 dias.
+
+### Fase 8 — Preparação para produção (M) — em parte
+
+- [x] Revisão de segurança (autenticação, autorização, cabeçalhos, uploads)
+- [x] Tarefa de anonimização de mensagens
+- [x] Imagens Docker, compose de produção com Caddy e backup com restauração
+      testada
+- [ ] Primeiro deploy na VPS
 - [ ] Conta SMTP de produção com SPF, DKIM e DMARC; bucket R2 de produção;
       domínios
-- [ ] Documentação de operação (subir, migrar, restaurar, trocar segredos)
-- [ ] Voltar a usar branches e PR
+- [x] Documentação de operação (subir, migrar, restaurar, trocar segredos):
+      [`operacao.md`](operacao.md)
+- [ ] Voltar a usar branches e PR (os fluxos do CI já rodam em PR)
+
+**Como ficou / desvios do plano**
+
+- A revisão não achou falha crítica ou alta. Corrigido: o limite de tentativas
+  de login por e-mail passou a ser por **e-mail e IP** (só por e-mail, qualquer
+  um trancava a conta alheia por um dia; o bloqueio temporário da conta segue
+  valendo); a imagem da API define `APP_ENV=production`; foto com lado acima de
+  20.000 px é recusada; o site envia HSTS pelo Caddy.
+- **Risco aceito:** quem sabe o e-mail de alguém ainda consegue manter a conta
+  em bloqueio temporário com um erro a cada 30 min. "Esqueci a senha" libera.
+- A retenção também apaga sessões e links vencidos há mais de 30 dias. A
+  política de privacidade do site foi reescrita nesses pontos (nova versão do
+  consentimento): **revisar o texto antes de publicar**.
+- Backup por `deploy/backup.sh` no cron do servidor. A cópia para fora da VPS
+  fica por conta da operação.
+- **Não feito:** logs centralizados e alerta de erro (seção 14). Dependem de um
+  serviço externo.
 
 Dependências: 0 → 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. As fases 4 e 5 podem ser
 feitas em paralelo por pessoas diferentes depois da 3.

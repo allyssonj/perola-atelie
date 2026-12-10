@@ -1,8 +1,8 @@
 -- ---------------------------------------------------------------- usuários
 
 -- name: CreateUser :one
-INSERT INTO users (name, email, status, is_super_admin, created_by)
-VALUES (@name, @email, @status, @is_super_admin, sqlc.narg('created_by'))
+INSERT INTO users (name, email, status, created_by)
+VALUES (@name, @email, @status, sqlc.narg('created_by'))
 RETURNING *;
 
 -- name: GetUserByID :one
@@ -61,10 +61,6 @@ WHERE id = @id;
 UPDATE users
 SET totp_last_step = @step
 WHERE id = @id AND (totp_last_step IS NULL OR totp_last_step < @step);
-
--- name: CountActiveSuperAdmins :one
-SELECT count(*) FROM users
-WHERE is_super_admin AND status = 'active' AND deleted_at IS NULL;
 
 -- ----------------------------------------------------------------- sessões
 
@@ -134,3 +130,24 @@ WHERE user_id = @user_id AND code_hash = @code_hash AND used_at IS NULL;
 
 -- name: CountUnusedRecoveryCodes :one
 SELECT count(*) FROM user_recovery_codes WHERE user_id = @user_id AND used_at IS NULL;
+
+-- ------------------------------------------------------- acesso efetivo
+
+-- name: ListActiveRolesOfUser :many
+SELECT r.* FROM roles r
+JOIN user_roles ur ON ur.role_id = r.id
+WHERE ur.user_id = @user_id AND r.status = 'active' AND r.deleted_at IS NULL
+ORDER BY r.label;
+
+-- name: ListEffectivePermissions :many
+-- União das roles ativas. As exclusivas do super admin nunca vêm por vínculo.
+SELECT DISTINCT p.slug FROM permissions p
+JOIN role_permissions rp ON rp.permission_id = p.id
+JOIN roles r ON r.id = rp.role_id AND r.status = 'active' AND r.deleted_at IS NULL
+JOIN user_roles ur ON ur.role_id = r.id
+WHERE ur.user_id = @user_id AND p.deprecated_at IS NULL AND NOT p.super_admin_only
+ORDER BY p.slug;
+
+-- name: ListPermissionSlugs :many
+-- O super admin recebe o catálogo inteiro.
+SELECT slug FROM permissions WHERE deprecated_at IS NULL ORDER BY slug;

@@ -87,7 +87,7 @@ func adminCommand(ctx context.Context, args []string, stdout io.Writer) error {
 	}
 	_, _ = fmt.Fprintf(stdout, "Acesso de %s recuperado: 2FA desligado, bloqueio removido e todas as sessões encerradas.\n\n", result.User.Email)
 	_, _ = fmt.Fprintf(stdout, "Link de %s (aparece só agora; não é guardado nem enviado por e-mail):\n  %s\n\n", kind, result.LinkURL)
-	if result.User.IsSuperAdmin {
+	if result.IsSuperAdmin {
 		_, _ = fmt.Fprintln(stdout, "No próximo login o 2FA será exigido de novo (obrigatório para o super admin).")
 	}
 	return nil

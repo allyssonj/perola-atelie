@@ -1,0 +1,13 @@
+# Contexto das imagens do site e do painel (deploy/next.Dockerfile).
+# A API tem o próprio contexto em apps/api.
+.git
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+**/test-results
+**/playwright-report
+**/*.log
+apps/api
+deploy
+docs

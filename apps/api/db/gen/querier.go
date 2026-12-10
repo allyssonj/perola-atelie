@@ -12,47 +12,179 @@ import (
 )
 
 type Querier interface {
+	// Prazos de guarda de dados pessoais (LGPD). Usado pela tarefa diária.
+	// Mantém interesse, situação e datas, que não identificam ninguém.
+	AnonymizeArchivedContactMessages(ctx context.Context, before time.Time) (int64, error)
+	// Exclusão lógica (LGPD): sobra só o id, para a auditoria continuar apontando.
+	AnonymizeUser(ctx context.Context, id uuid.UUID) error
+	AttributeInUse(ctx context.Context, attributeID uuid.UUID) (bool, error)
 	// Aceita o passo só se for maior que o último usado (anti-repetição, atômico).
 	ConsumeTOTPStep(ctx context.Context, arg ConsumeTOTPStepParams) (int64, error)
-	CountActiveSuperAdmins(ctx context.Context) (int64, error)
+	CountAssignablePermissions(ctx context.Context, ids []uuid.UUID) (int64, error)
+	CountOtherActiveSuperAdmins(ctx context.Context, userID uuid.UUID) (int64, error)
+	CountRolesByIDs(ctx context.Context, ids []uuid.UUID) (int64, error)
 	CountUnusedRecoveryCodes(ctx context.Context, userID uuid.UUID) (int64, error)
+	CountUsersOfRole(ctx context.Context, roleID uuid.UUID) (int64, error)
+	CreateAttribute(ctx context.Context, arg CreateAttributeParams) (Attribute, error)
+	CreateAttributeValue(ctx context.Context, arg CreateAttributeValueParams) error
+	CreateImage(ctx context.Context, arg CreateImageParams) error
+	CreateOption(ctx context.Context, arg CreateOptionParams) error
+	CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error)
+	CreateRole(ctx context.Context, arg CreateRoleParams) (Role, error)
 	// ----------------------------------------------------------------- sessões
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
+	CreateStockMovement(ctx context.Context, arg CreateStockMovementParams) (StockMovement, error)
+	CreateStockMovementItem(ctx context.Context, arg CreateStockMovementItemParams) error
+	CreateSupplier(ctx context.Context, arg CreateSupplierParams) (Supplier, error)
 	// ---------------------------------------------------------------- usuários
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	// ------------------------------------------------- convites e redefinições
 	CreateUserToken(ctx context.Context, arg CreateUserTokenParams) (UserToken, error)
+	CreateVariant(ctx context.Context, arg CreateVariantParams) (uuid.UUID, error)
+	CreateVariantOption(ctx context.Context, arg CreateVariantOptionParams) error
+	DeleteAttributeValues(ctx context.Context, productID uuid.UUID) error
+	DeleteContactMessage(ctx context.Context, id uuid.UUID) error
+	DeleteImage(ctx context.Context, id uuid.UUID) error
 	// ------------------------------------------------- códigos de recuperação
 	DeleteRecoveryCodes(ctx context.Context, userID uuid.UUID) error
+	DeleteRolePermissions(ctx context.Context, roleID uuid.UUID) error
+	// Sessões guardam IP e navegador de quem é da equipe.
+	DeleteStaleSessions(ctx context.Context, before time.Time) (int64, error)
+	DeleteStaleUserTokens(ctx context.Context, before time.Time) (int64, error)
+	DeleteUserRoles(ctx context.Context, userID uuid.UUID) error
+	DeleteUserRolesNotIn(ctx context.Context, arg DeleteUserRolesNotInParams) error
+	DeleteUserSessions(ctx context.Context, userID uuid.UUID) error
+	DeleteUserTokens(ctx context.Context, userID uuid.UUID) error
+	DeprecatePermissionsNotIn(ctx context.Context, slugs []string) error
 	DisableTOTP(ctx context.Context, id uuid.UUID) error
 	EnableTOTP(ctx context.Context, arg EnableTOTPParams) error
+	GetAttribute(ctx context.Context, id uuid.UUID) (Attribute, error)
+	GetAttributeForUpdate(ctx context.Context, id uuid.UUID) (Attribute, error)
+	GetAuditLog(ctx context.Context, id uuid.UUID) (GetAuditLogRow, error)
 	GetContactMessage(ctx context.Context, id uuid.UUID) (ContactMessage, error)
+	GetContactMessageDetail(ctx context.Context, id uuid.UUID) (GetContactMessageDetailRow, error)
+	GetContactMessageForUpdate(ctx context.Context, id uuid.UUID) (ContactMessage, error)
+	GetPermission(ctx context.Context, id uuid.UUID) (Permission, error)
+	GetProduct(ctx context.Context, id uuid.UUID) (Product, error)
+	GetProductForUpdate(ctx context.Context, id uuid.UUID) (Product, error)
+	GetRole(ctx context.Context, id uuid.UUID) (Role, error)
+	GetRoleForUpdate(ctx context.Context, id uuid.UUID) (Role, error)
 	GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error)
+	GetStockMovement(ctx context.Context, id uuid.UUID) (GetStockMovementRow, error)
+	GetStockMovementForUpdate(ctx context.Context, id uuid.UUID) (StockMovement, error)
+	GetSupplier(ctx context.Context, id uuid.UUID) (Supplier, error)
+	// Segura o fornecedor enquanto uma movimentação o referencia.
+	GetSupplierForShare(ctx context.Context, id uuid.UUID) (Supplier, error)
+	GetSupplierForUpdate(ctx context.Context, id uuid.UUID) (Supplier, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByEmailForUpdate(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserForUpdate(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserTokenForUpdate(ctx context.Context, arg GetUserTokenForUpdateParams) (UserToken, error)
+	GrantPermissionToRoleSlug(ctx context.Context, arg GrantPermissionToRoleSlugParams) error
+	InsertAuditLog(ctx context.Context, arg InsertAuditLogParams) error
 	InsertContactMessage(ctx context.Context, arg InsertContactMessageParams) (InsertContactMessageRow, error)
 	InsertRecoveryCode(ctx context.Context, arg InsertRecoveryCodeParams) error
+	InsertRolePermissions(ctx context.Context, arg InsertRolePermissionsParams) error
+	InsertUserRoles(ctx context.Context, arg InsertUserRolesParams) error
+	InvalidateAllUserTokens(ctx context.Context, userID uuid.UUID) error
 	// Um pedido novo cancela os anteriores do mesmo tipo.
 	InvalidateUserTokens(ctx context.Context, arg InvalidateUserTokensParams) error
+	// ------------------------------------------------------- acesso efetivo
+	ListActiveRolesOfUser(ctx context.Context, userID uuid.UUID) ([]Role, error)
 	ListActiveSessions(ctx context.Context, arg ListActiveSessionsParams) ([]Session, error)
+	ListAttributeValues(ctx context.Context, productID uuid.UUID) ([]ListAttributeValuesRow, error)
+	// ---------------------------------------------------------------- atributos
+	ListAttributes(ctx context.Context, arg ListAttributesParams) ([]ListAttributesRow, error)
+	ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([]ListAuditLogsRow, error)
+	ListContactMessages(ctx context.Context, arg ListContactMessagesParams) ([]ListContactMessagesRow, error)
+	// União das roles ativas. As exclusivas do super admin nunca vêm por vínculo.
+	ListEffectivePermissions(ctx context.Context, userID uuid.UUID) ([]string, error)
+	ListFormAttributes(ctx context.Context) ([]Attribute, error)
+	// -------------------------------------------------------------------- fotos
+	ListImages(ctx context.Context, productID uuid.UUID) ([]ProductImage, error)
+	ListKnownStorageKeys(ctx context.Context, keys []string) ([]string, error)
+	ListOptions(ctx context.Context, attributeIds []uuid.UUID) ([]AttributeOption, error)
+	// O super admin recebe o catálogo inteiro.
+	ListPermissionSlugs(ctx context.Context) ([]string, error)
+	ListPermissions(ctx context.Context, arg ListPermissionsParams) ([]ListPermissionsRow, error)
+	// ----------------------------------------------------------------- produtos
+	ListProducts(ctx context.Context, arg ListProductsParams) ([]ListProductsRow, error)
+	// Contrato da landing: disponível = publicado, ativo, com alguma variação ativa
+	// e, quando controla estoque e não é sob encomenda, com saldo.
+	ListPublicProducts(ctx context.Context) ([]ListPublicProductsRow, error)
+	ListRolePermissions(ctx context.Context, roleID uuid.UUID) ([]Permission, error)
+	// ------------------------------------------------------------------- roles
+	ListRoles(ctx context.Context, arg ListRolesParams) ([]ListRolesRow, error)
+	ListRolesOfUsers(ctx context.Context, userIds []uuid.UUID) ([]ListRolesOfUsersRow, error)
+	ListRolesWithPermission(ctx context.Context, permissionID uuid.UUID) ([]ListRolesWithPermissionRow, error)
+	// ------------------------------------------------------------------ posição
+	// Variações de produtos que controlam estoque. Também serve ao extrato (por id).
+	ListStock(ctx context.Context, arg ListStockParams) ([]ListStockRow, error)
+	// ------------------------------------------------------------------ dashboard
+	// Unidades que entraram e saíram por dia. Ajustes e estornos ficam de fora.
+	ListStockFlow(ctx context.Context, arg ListStockFlowParams) ([]ListStockFlowRow, error)
+	ListStockMovementItems(ctx context.Context, movementID uuid.UUID) ([]ListStockMovementItemsRow, error)
+	ListStockMovements(ctx context.Context, arg ListStockMovementsParams) ([]ListStockMovementsRow, error)
+	ListStockStatement(ctx context.Context, arg ListStockStatementParams) ([]ListStockStatementRow, error)
+	ListSupplierOptions(ctx context.Context) ([]ListSupplierOptionsRow, error)
+	ListSuppliers(ctx context.Context, arg ListSuppliersParams) ([]ListSuppliersRow, error)
+	ListUsedOptionIDs(ctx context.Context, attributeID uuid.UUID) ([]uuid.UUID, error)
+	ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUsersRow, error)
+	ListVariantOptions(ctx context.Context, productID uuid.UUID) ([]ListVariantOptionsRow, error)
+	ListVariants(ctx context.Context, productID uuid.UUID) ([]ProductVariant, error)
+	// Trava de leitura: o atributo não muda enquanto um produto o referencia.
+	LockAttributes(ctx context.Context, ids []uuid.UUID) ([]Attribute, error)
+	// Mesma ordem de trava das movimentações de estoque (por id), para não haver
+	// deadlock; o saldo lido aqui não muda até o fim da transação.
+	LockProductVariants(ctx context.Context, productID uuid.UUID) ([]ProductVariant, error)
+	// Serializa as mudanças que mexem no conjunto de super admins.
+	LockRoleBySlug(ctx context.Context, slug string) (uuid.UUID, error)
+	// ----------------------------------------------------------- movimentações
+	// Sempre na ordem dos ids: duas movimentações nunca se travam em ciclo.
+	LockStockVariants(ctx context.Context, ids []uuid.UUID) ([]LockStockVariantsRow, error)
 	LockUserUntil(ctx context.Context, arg LockUserUntilParams) error
 	MarkContactMessageNotified(ctx context.Context, id uuid.UUID) error
+	MarkStockMovementReversed(ctx context.Context, arg MarkStockMovementReversedParams) error
 	RegisterLoginFailure(ctx context.Context, id uuid.UUID) (int32, error)
 	RegisterLoginSuccess(ctx context.Context, arg RegisterLoginSuccessParams) error
 	RevokeOtherUserSessions(ctx context.Context, arg RevokeOtherUserSessionsParams) error
 	RevokeSession(ctx context.Context, arg RevokeSessionParams) (int64, error)
 	RevokeUserSessions(ctx context.Context, arg RevokeUserSessionsParams) error
+	// LGPD: tira nome e e-mail dos registros de um usuário excluído.
+	ScrubAuditPersonalData(ctx context.Context, entityID uuid.NullUUID) error
 	// Hora do servidor do banco (UTC). Usada pelo GET /v1/status e pelos testes de integração.
 	ServerTime(ctx context.Context) (time.Time, error)
 	SetPendingTOTP(ctx context.Context, arg SetPendingTOTPParams) error
+	SetProductPublished(ctx context.Context, arg SetProductPublishedParams) error
 	// Define a senha (convite, redefinição ou troca): ativa a conta e zera as falhas.
 	SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error
+	SetVariantStock(ctx context.Context, arg SetVariantStockParams) error
+	SoftDeleteAttribute(ctx context.Context, id uuid.UUID) error
+	SoftDeleteOptions(ctx context.Context, ids []uuid.UUID) error
+	SoftDeleteProduct(ctx context.Context, id uuid.UUID) error
+	SoftDeleteProductVariants(ctx context.Context, productID uuid.UUID) error
+	SoftDeleteRole(ctx context.Context, id uuid.UUID) error
+	SoftDeleteSupplier(ctx context.Context, id uuid.UUID) error
+	SoftDeleteVariants(ctx context.Context, ids []uuid.UUID) error
+	SupplierHasMovements(ctx context.Context, supplierID uuid.NullUUID) (bool, error)
 	TouchSession(ctx context.Context, arg TouchSessionParams) error
 	UnrestrictSession(ctx context.Context, id uuid.UUID) error
+	UpdateAttribute(ctx context.Context, arg UpdateAttributeParams) error
+	UpdateContactMessage(ctx context.Context, arg UpdateContactMessageParams) error
+	UpdateImage(ctx context.Context, arg UpdateImageParams) error
+	UpdateOption(ctx context.Context, arg UpdateOptionParams) error
 	// Re-hash transparente quando os parâmetros do Argon2id mudam.
 	UpdatePasswordHash(ctx context.Context, arg UpdatePasswordHashParams) error
+	UpdateProduct(ctx context.Context, arg UpdateProductParams) error
+	UpdateRole(ctx context.Context, arg UpdateRoleParams) error
+	UpdateStockMovementNotes(ctx context.Context, arg UpdateStockMovementNotesParams) (int64, error)
+	UpdateSupplier(ctx context.Context, arg UpdateSupplierParams) (Supplier, error)
+	UpdateUser(ctx context.Context, arg UpdateUserParams) error
+	UpdateVariant(ctx context.Context, arg UpdateVariantParams) error
+	// ------------------------------------------------- catálogo de permissions
+	// `created` é verdadeiro só quando a permission é nova (vai para a role `admin`).
+	UpsertPermission(ctx context.Context, arg UpsertPermissionParams) (UpsertPermissionRow, error)
 	UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams) (int64, error)
 	UseUserToken(ctx context.Context, arg UseUserTokenParams) error
 }

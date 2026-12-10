@@ -81,6 +81,20 @@ type Config struct {
 	AdminURL string `env:"ADMIN_URL,required"`
 	// TOTPIssuer é o nome que o aplicativo autenticador mostra.
 	TOTPIssuer string `env:"TOTP_ISSUER" envDefault:"Pérola Ateliê"`
+
+	// StorageDriver: onde ficam as fotos. disk (dev e testes) ou r2.
+	StorageDriver   string `env:"STORAGE_DRIVER" envDefault:"disk"`
+	StorageDiskPath string `env:"STORAGE_DISK_PATH" envDefault:"var/media"`
+	// MediaPublicURL é o endereço público das fotos (domínio ligado ao bucket).
+	MediaPublicURL    string `env:"MEDIA_PUBLIC_URL" envDefault:"http://localhost:8080/media"`
+	R2AccountID       string `env:"R2_ACCOUNT_ID"`
+	R2Bucket          string `env:"R2_BUCKET"`
+	R2AccessKeyID     string `env:"R2_ACCESS_KEY_ID,unset"`
+	R2SecretAccessKey string `env:"R2_SECRET_ACCESS_KEY,unset"`
+
+	// WebRevalidateURL é o `/api/revalidate` da landing; vazio não avisa.
+	WebRevalidateURL   string `env:"WEB_REVALIDATE_URL"`
+	WebRevalidateToken string `env:"WEB_REVALIDATE_TOKEN,unset"`
 }
 
 // Load lê o ambiente do processo. Erros de todas as variáveis vêm juntos.
@@ -134,6 +148,7 @@ func (c Config) validate() error {
 	errs = append(errs, c.validateSecret("IP_HASH_SECRET", c.IPHashSecret)...)
 	errs = append(errs, c.validateMail()...)
 	errs = append(errs, c.validateAuth()...)
+	errs = append(errs, c.validateCatalog()...)
 
 	return errors.Join(errs...)
 }
@@ -178,6 +193,49 @@ func (c Config) validateMail() []error {
 		if _, err := parseAddress(to); err != nil {
 			errs = append(errs, fmt.Errorf("CONTACT_NOTIFY_TO inválido (%q): %w", to, err))
 		}
+	}
+	return errs
+}
+
+// Drivers de STORAGE_DRIVER.
+const (
+	StorageDisk = "disk"
+	StorageR2   = "r2"
+)
+
+func (c Config) validateCatalog() []error {
+	var errs []error
+
+	switch c.StorageDriver {
+	case StorageDisk:
+		if c.IsProduction() {
+			errs = append(errs, errors.New("STORAGE_DRIVER=disk não é permitido em produção"))
+		}
+		if c.StorageDiskPath == "" {
+			errs = append(errs, errors.New("STORAGE_DISK_PATH não pode ser vazio"))
+		}
+	case StorageR2:
+		if c.R2AccountID == "" || c.R2Bucket == "" || c.R2AccessKeyID == "" || c.R2SecretAccessKey == "" {
+			errs = append(errs, errors.New("STORAGE_DRIVER=r2 exige R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID e R2_SECRET_ACCESS_KEY"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("STORAGE_DRIVER deve ser %s ou %s (recebido %q)", StorageDisk, StorageR2, c.StorageDriver))
+	}
+
+	media, err := url.Parse(c.MediaPublicURL)
+	switch {
+	case err != nil || media.Host == "" || (media.Scheme != "http" && media.Scheme != "https"):
+		errs = append(errs, errors.New("MEDIA_PUBLIC_URL inválida (use http:// ou https:// com o host)"))
+	case c.IsProduction() && media.Scheme != "https":
+		errs = append(errs, errors.New("MEDIA_PUBLIC_URL deve usar https em produção"))
+	}
+
+	if c.WebRevalidateURL != "" {
+		u, err := url.Parse(c.WebRevalidateURL)
+		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			errs = append(errs, errors.New("WEB_REVALIDATE_URL inválida"))
+		}
+		errs = append(errs, c.validateSecret("WEB_REVALIDATE_TOKEN", c.WebRevalidateToken)...)
 	}
 	return errs
 }

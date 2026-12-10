@@ -13,7 +13,12 @@ describe("PanelShell", () => {
   it("mostra o nome, o menu completo e marca a página atual", () => {
     pathname.value = "/conta";
     render(
-      <PanelShell userName="Maria Silva" restricted={false} signOut={signOut}>
+      <PanelShell
+        userName="Maria Silva"
+        restricted={false}
+        permissions={[]}
+        signOut={signOut}
+      >
         <p>conteúdo</p>
       </PanelShell>,
     );
@@ -32,7 +37,12 @@ describe("PanelShell", () => {
   it("sessão restrita só vê a configuração do 2FA", () => {
     pathname.value = "/conta/2fa";
     render(
-      <PanelShell userName="Maria" restricted signOut={signOut}>
+      <PanelShell
+        userName="Maria"
+        restricted
+        permissions={["users.list"]}
+        signOut={signOut}
+      >
         <p>x</p>
       </PanelShell>,
     );
@@ -49,7 +59,12 @@ describe("PanelShell", () => {
     pathname.value = "/";
     const user = userEvent.setup();
     render(
-      <PanelShell userName="Maria" restricted={false} signOut={signOut}>
+      <PanelShell
+        userName="Maria"
+        restricted={false}
+        permissions={[]}
+        signOut={signOut}
+      >
         <p>x</p>
       </PanelShell>,
     );
@@ -65,5 +80,25 @@ describe("PanelShell", () => {
     expect(
       document.getElementById(toggle.getAttribute("aria-controls") ?? ""),
     ).toBeVisible();
+  });
+
+  it("só mostra no menu o que a pessoa pode listar", () => {
+    pathname.value = "/";
+    render(
+      <PanelShell
+        userName="Maria"
+        restricted={false}
+        permissions={["contact-messages.list", "users.view"]}
+        signOut={signOut}
+      >
+        <p>conteúdo</p>
+      </PanelShell>,
+    );
+
+    expect(
+      screen.getAllByRole("link", { name: "Mensagens" })[0],
+    ).toHaveAttribute("href", "/mensagens");
+    expect(screen.queryByRole("link", { name: "Usuários" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Auditoria" })).toBeNull();
   });
 });

@@ -195,15 +195,26 @@ func TestLoadFrom_authProductionRules(t *testing.T) {
 		"IP_HASH_SECRET": strings.Repeat("y", 40),
 		"SMTP_TLS":       "starttls",
 		"ADMIN_URL":      "https://painel.perolaatelie.com.br",
+
+		"STORAGE_DRIVER":       "r2",
+		"MEDIA_PUBLIC_URL":     "https://midia.perolaatelie.com.br",
+		"R2_ACCOUNT_ID":        "conta",
+		"R2_BUCKET":            "perola-prod",
+		"R2_ACCESS_KEY_ID":     "chave",
+		"R2_SECRET_ACCESS_KEY": "segredo",
 	}
 	if _, err := config.LoadFrom(with(prod)); err != nil {
 		t.Fatalf("produção válida recusada: %v", err)
 	}
 
 	for name, overrides := range map[string]map[string]string{
-		"ENCRYPTION_KEY":    {"ENCRYPTION_KEY": config.ExampleEncryptionKey},
-		"ARGON2_MEMORY_KIB": {"ARGON2_MEMORY_KIB": "8192"},
-		"ADMIN_URL":         {"ADMIN_URL": "http://painel.perolaatelie.com.br"},
+		"ENCRYPTION_KEY":       {"ENCRYPTION_KEY": config.ExampleEncryptionKey},
+		"ARGON2_MEMORY_KIB":    {"ARGON2_MEMORY_KIB": "8192"},
+		"ADMIN_URL":            {"ADMIN_URL": "http://painel.perolaatelie.com.br"},
+		"STORAGE_DRIVER":       {"STORAGE_DRIVER": "disk"},
+		"MEDIA_PUBLIC_URL":     {"MEDIA_PUBLIC_URL": "http://midia.perolaatelie.com.br"},
+		"R2_BUCKET":            {"R2_BUCKET": ""},
+		"WEB_REVALIDATE_TOKEN": {"WEB_REVALIDATE_URL": "https://perolaatelie.com.br/api/revalidate", "WEB_REVALIDATE_TOKEN": "curto"},
 	} {
 		vars := with(prod)
 		for k, v := range overrides {

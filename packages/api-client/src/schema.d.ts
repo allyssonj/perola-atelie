@@ -305,7 +305,7 @@ export interface paths {
         /**
          * Desliga o 2FA
          * @description Pede a senha e um código. Recusado (409) quando o 2FA é obrigatório para
-         *     o usuário (super admin).
+         *     o usuário (alguma role ativa com `require2fa`).
          */
         post: operations["disableTwoFactor"];
         delete?: never;
@@ -363,6 +363,616 @@ export interface paths {
         post?: never;
         /** Encerra uma das sessões do usuário */
         delete: operations["revokeMySession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/contact-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista as mensagens */
+        get: operations["listContactMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/contact-messages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha uma mensagem */
+        get: operations["getContactMessage"];
+        /** Muda a situação e a anotação */
+        put: operations["updateContactMessage"];
+        post?: never;
+        /** Exclui definitivamente (LGPD) */
+        delete: operations["deleteContactMessage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista a equipe */
+        get: operations["listUsers"];
+        put?: never;
+        /** Cria a conta e envia o convite */
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha um usuário */
+        get: operations["getUser"];
+        /**
+         * Edita dados, roles e situação
+         * @description Desativar encerra as sessões e cancela os links pendentes. O último super admin ativo não pode ser desativado nem perder a role.
+         */
+        put: operations["updateUser"];
+        post?: never;
+        /** Exclui o usuário (lógica, com anonimização) */
+        delete: operations["deleteUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reenvia o convite (o anterior deixa de valer) */
+        post: operations["resendUserInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/reset-2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Desliga o 2FA de outra pessoa e encerra as sessões dela */
+        post: operations["resetUserTwoFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Encerra todas as sessões de outra pessoa */
+        delete: operations["revokeUserSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista as roles */
+        get: operations["listRoles"];
+        put?: never;
+        /** Cria uma role */
+        post: operations["createRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/roles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha uma role */
+        get: operations["getRole"];
+        /** Edita uma role */
+        put: operations["updateRole"];
+        post?: never;
+        /** Exclui uma role sem usuários */
+        delete: operations["deleteRole"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Produtos exibidos no site
+         * @description Contrato consumido pela landing (`docs/api-contrato.md`). Cache no Valkey.
+         */
+        get: operations["listPublicProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista os atributos */
+        get: operations["listAttributes"];
+        put?: never;
+        /** Cria um atributo */
+        post: operations["createAttribute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/attributes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha um atributo */
+        get: operations["getAttribute"];
+        /** Edita um atributo e suas opções */
+        put: operations["updateAttribute"];
+        post?: never;
+        /** Exclui um atributo sem uso */
+        delete: operations["deleteAttribute"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista os produtos */
+        get: operations["listProducts"];
+        put?: never;
+        /** Cria um produto (não publicado) */
+        post: operations["createProduct"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/products/attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Atributos e opções para o formulário de produto */
+        get: operations["listProductAttributes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha um produto */
+        get: operations["getProduct"];
+        /** Edita um produto e suas variações */
+        put: operations["updateProduct"];
+        post?: never;
+        /** Exclui um produto */
+        delete: operations["deleteProduct"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/products/{id}/publication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Publica no site ou tira do ar */
+        put: operations["setProductPublication"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/products/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Reordena as fotos e altera o texto alternativo */
+        put: operations["updateProductImages"];
+        /** Envia uma foto (JPEG, PNG ou WebP, até 10 MB) */
+        post: operations["addProductImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/products/{id}/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Exclui uma foto */
+        delete: operations["deleteProductImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista o catálogo de permissions */
+        get: operations["listPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/permissions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha uma permission */
+        get: operations["getPermission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista os registros */
+        get: operations["listAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/audit-logs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha um registro */
+        get: operations["getAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista os fornecedores */
+        get: operations["listSuppliers"];
+        put?: never;
+        /** Cria um fornecedor */
+        post: operations["createSupplier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha um fornecedor */
+        get: operations["getSupplier"];
+        /** Edita um fornecedor */
+        put: operations["updateSupplier"];
+        post?: never;
+        /** Exclui um fornecedor sem movimentações */
+        delete: operations["deleteSupplier"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posição de estoque por variação */
+        get: operations["listStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Extrato de uma variação
+         * @description `id` é o da variação.
+         */
+        get: operations["getStockVariant"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista as movimentações */
+        get: operations["listStockMovements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock-movements/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Variações e fornecedores para os formulários */
+        get: operations["getStockMovementOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock-movements/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra uma entrada */
+        post: operations["createStockEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock-movements/exits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Registra uma saída */
+        post: operations["createStockExit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock-movements/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajusta o saldo pela contagem */
+        post: operations["createStockAdjustment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock-movements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detalha uma movimentação */
+        get: operations["getStockMovement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edita só as observações */
+        patch: operations["updateStockMovementNotes"];
+        trace?: never;
+    };
+    "/v1/admin/stock-movements/{id}/reversal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Estorna uma movimentação */
+        post: operations["reverseStockMovement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Indicadores, gráfico e listas do início
+         * @description Cada bloco só vem para quem tem a permission de listar o módulo.
+         *     Os números podem ter até 30 segundos de atraso.
+         */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -481,6 +1091,8 @@ export interface components {
             twoFactorEnabled: boolean;
             /** @description O 2FA é obrigatório para este usuário. */
             twoFactorRequired: boolean;
+            /** @description Roles ativas. */
+            roles: components["schemas"]["RoleRef"][];
         };
         SessionInfo: {
             /** Format: uuid */
@@ -491,6 +1103,8 @@ export interface components {
             restricted: boolean;
         };
         Me: {
+            /** @description Permissões efetivas (união das roles ativas). O super admin recebe o catálogo todo. */
+            permissions: string[];
             user: components["schemas"]["AuthUser"];
             session: components["schemas"]["SessionInfo"];
         };
@@ -546,6 +1160,442 @@ export interface components {
         SessionList: {
             data: components["schemas"]["SessionSummary"][];
         };
+        PageMeta: {
+            page: number;
+            perPage: number;
+            /** Format: int64 */
+            total: number;
+            /** Format: int64 */
+            totalPages: number;
+        };
+        /** @enum {string} */
+        ContactMessageStatus: "new" | "read" | "answered" | "archived";
+        /** @enum {string} */
+        UserStatus: "pending" | "active" | "inactive";
+        /** @enum {string} */
+        RoleStatus: "active" | "inactive";
+        RoleRef: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            slug: string;
+            status: components["schemas"]["RoleStatus"];
+        };
+        ContactMessage: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone: string;
+            email?: string | null;
+            interest: components["schemas"]["ContactInterest"];
+            status: components["schemas"]["ContactMessageStatus"];
+            source: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ContactMessageDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone: string;
+            email?: string | null;
+            interest: components["schemas"]["ContactInterest"];
+            status: components["schemas"]["ContactMessageStatus"];
+            source: string;
+            /** Format: date-time */
+            createdAt: string;
+            message: string;
+            notes?: string | null;
+            /** Format: date-time */
+            consentAt: string;
+            consentTextVersion: string;
+            handledByName?: string | null;
+            /** Format: date-time */
+            handledAt?: string | null;
+        };
+        ContactMessageList: {
+            data: components["schemas"]["ContactMessage"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        ContactMessageUpdate: {
+            status: components["schemas"]["ContactMessageStatus"];
+            /** @description Omitida mantém; vazia apaga. */
+            notes?: string | null;
+        };
+        UserSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            status: components["schemas"]["UserStatus"];
+            twoFactorEnabled: boolean;
+            /** Format: date-time */
+            lastLoginAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            roles: components["schemas"]["RoleRef"][];
+        };
+        UserDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            email: string;
+            status: components["schemas"]["UserStatus"];
+            twoFactorEnabled: boolean;
+            /** Format: date-time */
+            lastLoginAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            roles: components["schemas"]["RoleRef"][];
+            twoFactorRequired: boolean;
+            activeSessions: number;
+            createdByName?: string | null;
+        };
+        UserList: {
+            data: components["schemas"]["UserSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        UserInput: {
+            name: string;
+            email: string;
+            roleIds: string[];
+        };
+        UserUpdateInput: {
+            name: string;
+            email: string;
+            roleIds: string[];
+            /** @description Falso desativa a conta. */
+            active: boolean;
+        };
+        Permission: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            label: string;
+            module: string;
+            description: string;
+            superAdminOnly: boolean;
+        };
+        PermissionDetail: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            label: string;
+            module: string;
+            description: string;
+            superAdminOnly: boolean;
+            roles: components["schemas"]["RoleRef"][];
+        };
+        PermissionList: {
+            data: components["schemas"]["Permission"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        RoleSummary: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            slug: string;
+            status: components["schemas"]["RoleStatus"];
+            description: string;
+            isSystem: boolean;
+            require2fa: boolean;
+            /** Format: int64 */
+            userCount: number;
+            /** Format: int64 */
+            permissionCount: number;
+        };
+        RoleDetail: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            slug: string;
+            status: components["schemas"]["RoleStatus"];
+            description: string;
+            isSystem: boolean;
+            require2fa: boolean;
+            /** Format: int64 */
+            userCount: number;
+            permissions: components["schemas"]["Permission"][];
+        };
+        RoleList: {
+            data: components["schemas"]["RoleSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        RoleInput: {
+            label: string;
+            /** @description Vazio: gerado do label. */
+            slug?: string;
+            description?: string;
+            status: components["schemas"]["RoleStatus"];
+            require2fa: boolean;
+            permissionIds: string[];
+        };
+        /** @enum {string} */
+        RecordStatus: "active" | "inactive";
+        /** @enum {string} */
+        ProductStatus: "draft" | "active" | "inactive";
+        /** @enum {string} */
+        ProductKind: "kit" | "avulso";
+        /** @enum {string} */
+        AttributeType: "select" | "text" | "number";
+        PublicProduct: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            kind: components["schemas"]["ProductKind"];
+            summary: string;
+            includes: string[];
+            /** Format: int64 */
+            priceCents: number | null;
+            imageUrl: string | null;
+            imageAlt: string;
+            madeToOrder: boolean;
+            available: boolean;
+        };
+        PublicProductList: {
+            data: components["schemas"]["PublicProduct"][];
+        };
+        AttributeSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            inputType: components["schemas"]["AttributeType"];
+            isVariant: boolean;
+            status: components["schemas"]["RecordStatus"];
+            position: number;
+            /** Format: int64 */
+            optionCount: number;
+        };
+        AttributeOption: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            slug: string;
+            colorHex?: string | null;
+            status: components["schemas"]["RecordStatus"];
+            inUse: boolean;
+        };
+        AttributeDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            inputType: components["schemas"]["AttributeType"];
+            isVariant: boolean;
+            status: components["schemas"]["RecordStatus"];
+            position: number;
+            options: components["schemas"]["AttributeOption"][];
+            inUse: boolean;
+        };
+        AttributeList: {
+            data: components["schemas"]["AttributeSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        AttributeOptionInput: {
+            /** Format: uuid */
+            id?: string;
+            label: string;
+            /** @description #rrggbb */
+            colorHex?: string | null;
+            status: components["schemas"]["RecordStatus"];
+        };
+        AttributeInput: {
+            name: string;
+            /** @description Vazio: gerado do nome (na edição, mantém o atual). */
+            slug?: string;
+            inputType: components["schemas"]["AttributeType"];
+            isVariant: boolean;
+            status: components["schemas"]["RecordStatus"];
+            position: number;
+            /** @description Na ordem de exibição. Opção ausente é excluída (409 se em uso). */
+            options: components["schemas"]["AttributeOptionInput"][];
+        };
+        ProductAttributes: {
+            data: components["schemas"]["AttributeDetail"][];
+        };
+        ProductSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            kind: components["schemas"]["ProductKind"];
+            status: components["schemas"]["ProductStatus"];
+            published: boolean;
+            madeToOrder: boolean;
+            trackStock: boolean;
+            /**
+             * Format: int64
+             * @description Menor preço entre as variações ativas.
+             */
+            priceCents: number | null;
+            /** Format: int64 */
+            stockQuantity: number;
+            /** Format: int64 */
+            variantCount: number;
+            lowStock: boolean;
+            imageUrl?: string | null;
+            imageAlt: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProductList: {
+            data: components["schemas"]["ProductSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        ProductAttributeValue: {
+            /** Format: uuid */
+            attributeId: string;
+            attributeName: string;
+            /** Format: uuid */
+            optionId?: string | null;
+            value?: string | null;
+            display: string;
+        };
+        ProductVariant: {
+            /** Format: uuid */
+            id: string;
+            /** @description Ex.: Rosa / 15 cm. Vazio na variação padrão. */
+            name: string;
+            sku: string;
+            /**
+             * Format: int64
+             * @description Sobrescreve o preço do produto.
+             */
+            priceCents?: number | null;
+            minStock: number;
+            stockQuantity: number;
+            status: components["schemas"]["RecordStatus"];
+            isDefault: boolean;
+            optionIds: string[];
+        };
+        ProductImage: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            alt: string;
+            width: number;
+            height: number;
+        };
+        ProductDetail: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            kind: components["schemas"]["ProductKind"];
+            status: components["schemas"]["ProductStatus"];
+            published: boolean;
+            madeToOrder: boolean;
+            trackStock: boolean;
+            /**
+             * Format: int64
+             * @description Menor preço entre as variações ativas.
+             */
+            priceCents: number | null;
+            /** Format: int64 */
+            basePriceCents?: number | null;
+            summary: string;
+            description: string;
+            includes: string[];
+            position: number;
+            attributeValues: components["schemas"]["ProductAttributeValue"][];
+            variants: components["schemas"]["ProductVariant"][];
+            images: components["schemas"]["ProductImage"][];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            publishedAt?: string | null;
+        };
+        ProductAttributeValueInput: {
+            /** Format: uuid */
+            attributeId: string;
+            /** Format: uuid */
+            optionId?: string | null;
+            value?: string | null;
+        };
+        ProductVariantInput: {
+            optionIds: string[];
+            /** @description Vazio: gerado (na edição, mantém o atual). */
+            sku?: string;
+            /** Format: int64 */
+            priceCents?: number | null;
+            minStock: number;
+            status: components["schemas"]["RecordStatus"];
+        };
+        ProductInput: {
+            name: string;
+            /** @description Vazio: gerado do nome (na edição, mantém o atual). */
+            slug?: string;
+            kind: components["schemas"]["ProductKind"];
+            summary: string;
+            description?: string;
+            includes: string[];
+            /** Format: int64 */
+            priceCents?: number | null;
+            madeToOrder: boolean;
+            trackStock: boolean;
+            status: components["schemas"]["ProductStatus"];
+            position: number;
+            attributeValues: components["schemas"]["ProductAttributeValueInput"][];
+            /** @description Sem atributo de variação: um item com optionIds vazio (ou lista vazia). */
+            variants: components["schemas"]["ProductVariantInput"][];
+        };
+        ProductPublication: {
+            published: boolean;
+        };
+        ImageUpload: {
+            alt: string;
+            /** Format: binary */
+            file: string;
+        };
+        ImageOrderItem: {
+            /** Format: uuid */
+            id: string;
+            alt: string;
+        };
+        ImageOrder: {
+            /** @description Todas as fotos do produto, na nova ordem. A primeira é a capa. */
+            images: components["schemas"]["ImageOrderItem"][];
+        };
+        AuditLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            action: string;
+            entityType: string;
+            /** Format: uuid */
+            entityId?: string | null;
+            /** Format: uuid */
+            actorId?: string | null;
+            actorName?: string | null;
+        };
+        AuditLogDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            action: string;
+            entityType: string;
+            /** Format: uuid */
+            entityId?: string | null;
+            /** Format: uuid */
+            actorId?: string | null;
+            actorName?: string | null;
+            changes?: {
+                [key: string]: unknown;
+            } | null;
+            ip?: string | null;
+            userAgent?: string | null;
+            requestId?: string | null;
+        };
+        AuditLogList: {
+            data: components["schemas"]["AuditLog"][];
+            meta: components["schemas"]["PageMeta"];
+        };
         FieldError: {
             /** @example document */
             field: string;
@@ -569,6 +1619,296 @@ export interface components {
             /** @example 0196f1c2-7a3b-7c1e-9d4f-2b8e6a1c5d30 */
             requestId?: string;
             errors?: components["schemas"]["FieldError"][];
+        };
+        /** @enum {string} */
+        DocumentType: "cpf" | "cnpj";
+        SupplierSummary: {
+            /** Format: uuid */
+            id: string;
+            legalName: string;
+            tradeName: string;
+            documentType: components["schemas"]["DocumentType"] | null;
+            /** @description Sem máscara; vazio quando não informado. */
+            document: string;
+            contactName: string;
+            phone: string;
+            city: string;
+            state: string;
+            status: components["schemas"]["RecordStatus"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SupplierList: {
+            data: components["schemas"]["SupplierSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        SupplierDetail: {
+            /** Format: uuid */
+            id: string;
+            documentType: components["schemas"]["DocumentType"] | null;
+            legalName: string;
+            tradeName: string;
+            document: string;
+            contactName: string;
+            phone: string;
+            email: string;
+            zip: string;
+            street: string;
+            number: string;
+            complement: string;
+            district: string;
+            city: string;
+            state: string;
+            notes: string;
+            status: components["schemas"]["RecordStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SupplierInput: {
+            legalName: string;
+            tradeName: string;
+            document: string;
+            contactName: string;
+            phone: string;
+            email: string;
+            zip: string;
+            street: string;
+            number: string;
+            complement: string;
+            district: string;
+            city: string;
+            state: string;
+            notes: string;
+            status: components["schemas"]["RecordStatus"];
+        };
+        /** @enum {string} */
+        MovementType: "in" | "out" | "adjustment";
+        /** @enum {string} */
+        MovementReason: "purchase" | "production" | "return" | "sale" | "gift" | "loss" | "internal_use" | "inventory_count";
+        /** @enum {string} */
+        MovementStatus: "posted" | "reversed";
+        StockItem: {
+            /** Format: uuid */
+            variantId: string;
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            /** @description Vazio na variação padrão. */
+            variantName: string;
+            sku: string;
+            quantity: number;
+            minStock: number;
+            /** Format: int64 */
+            avgCostCents: number | null;
+            /** Format: int64 */
+            valueCents: number;
+            belowMin: boolean;
+            status: components["schemas"]["RecordStatus"];
+        };
+        StockList: {
+            data: components["schemas"]["StockItem"][];
+            meta: components["schemas"]["PageMeta"];
+            /**
+             * Format: int64
+             * @description Soma do que está filtrado.
+             */
+            totalValueCents: number;
+        };
+        StockStatementEntry: {
+            /** Format: uuid */
+            movementId: string;
+            /** Format: int64 */
+            number: number;
+            type: components["schemas"]["MovementType"];
+            reason: components["schemas"]["MovementReason"];
+            /** Format: date-time */
+            occurredAt: string;
+            delta: number;
+            balanceAfter: number;
+            isReversal: boolean;
+            reversed: boolean;
+        };
+        StockStatement: {
+            item: components["schemas"]["StockItem"];
+            /** @description Do registro mais novo ao mais antigo. */
+            data: components["schemas"]["StockStatementEntry"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        MovementSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            type: components["schemas"]["MovementType"];
+            reason: components["schemas"]["MovementReason"];
+            status: components["schemas"]["MovementStatus"];
+            /** Format: date-time */
+            occurredAt: string;
+            supplierName: string;
+            /** Format: int64 */
+            itemCount: number;
+            /**
+             * Format: int64
+             * @description Soma das quantidades, sem sinal.
+             */
+            totalQuantity: number;
+            createdByName: string;
+            /**
+             * Format: int64
+             * @description Preenchido quando é um estorno.
+             */
+            reversesNumber: number | null;
+        };
+        MovementList: {
+            data: components["schemas"]["MovementSummary"][];
+            meta: components["schemas"]["PageMeta"];
+        };
+        MovementItem: {
+            /** Format: uuid */
+            variantId: string;
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            variantName: string;
+            sku: string;
+            quantity: number;
+            delta: number;
+            /** Format: int64 */
+            unitCostCents: number | null;
+            balanceAfter: number;
+        };
+        MovementRef: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+        };
+        MovementDetail: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            type: components["schemas"]["MovementType"];
+            reason: components["schemas"]["MovementReason"];
+            status: components["schemas"]["MovementStatus"];
+            /** Format: date-time */
+            occurredAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            supplierId: string | null;
+            supplierName: string;
+            documentNumber: string;
+            notes: string;
+            createdByName: string;
+            reverses: components["schemas"]["MovementRef"] | null;
+            reversedBy: components["schemas"]["MovementRef"] | null;
+            items: components["schemas"]["MovementItem"][];
+        };
+        MovementItemInput: {
+            /** Format: uuid */
+            variantId: string;
+            /** @description No ajuste, é a quantidade contada. */
+            quantity: number;
+            /**
+             * Format: int64
+             * @description Só em entrada.
+             */
+            unitCostCents?: number | null;
+        };
+        MovementInput: {
+            reason?: components["schemas"]["MovementReason"];
+            /** Format: uuid */
+            supplierId?: string | null;
+            documentNumber?: string;
+            /** Format: date */
+            occurredOn: string;
+            notes?: string;
+            items: components["schemas"]["MovementItemInput"][];
+        };
+        MovementNotesInput: {
+            notes: string;
+        };
+        StockVariantOption: {
+            /** Format: uuid */
+            variantId: string;
+            /** Format: uuid */
+            productId: string;
+            productName: string;
+            variantName: string;
+            sku: string;
+            quantity: number;
+        };
+        NamedOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        MovementOptions: {
+            variants: components["schemas"]["StockVariantOption"][];
+            suppliers: components["schemas"]["NamedOption"][];
+        };
+        Dashboard: {
+            days: number;
+            messages?: components["schemas"]["DashboardMessages"];
+            products?: components["schemas"]["DashboardProducts"];
+            stock?: components["schemas"]["DashboardStock"];
+            movements?: components["schemas"]["DashboardMovements"];
+        };
+        DashboardMessages: {
+            newCount: number;
+            latest: components["schemas"]["DashboardMessage"][];
+        };
+        DashboardProducts: {
+            publishedCount: number;
+        };
+        DashboardStock: {
+            belowMinCount: number;
+            /** Format: int64 */
+            totalValueCents: number;
+            belowMin: components["schemas"]["DashboardLowStock"][];
+        };
+        DashboardMovements: {
+            /** @description Um item por dia do período, do mais antigo para o mais novo. Sem ajustes nem estornos. */
+            flow: components["schemas"]["DashboardFlowDay"][];
+            latest: components["schemas"]["DashboardMovement"][];
+        };
+        DashboardMessage: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            interest: components["schemas"]["ContactInterest"];
+            status: components["schemas"]["ContactMessageStatus"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DashboardLowStock: {
+            /** Format: uuid */
+            variantId: string;
+            productName: string;
+            variantName: string;
+            quantity: number;
+            minStock: number;
+        };
+        DashboardFlowDay: {
+            /** Format: date */
+            date: string;
+            entered: number;
+            left: number;
+        };
+        DashboardMovement: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            number: number;
+            type: components["schemas"]["MovementType"];
+            reason: components["schemas"]["MovementReason"];
+            status: components["schemas"]["MovementStatus"];
+            /** Format: date-time */
+            occurredAt: string;
+            totalQuantity: number;
         };
     };
     responses: {
@@ -647,7 +1987,14 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        Id: string;
+        Page: number;
+        /** @description 10, 20 (padrão), 50 ou 100. */
+        PerPage: number;
+        /** @description Busca sem diferenciar maiúsculas nem acentos. */
+        Q: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -1110,6 +2457,1602 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listContactMessages: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Campo de ordenação; `-` inverte. Aceita: createdAt (padrão: -createdAt), name, status. */
+                sort?: string;
+                status?: components["schemas"]["ContactMessageStatus"];
+                interest?: components["schemas"]["ContactInterest"];
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getContactMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateContactMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactMessageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteContactMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Campo de ordenação; `-` inverte. Aceita: name (padrão), email, createdAt, lastLoginAt. */
+                sort?: string;
+                status?: components["schemas"]["UserStatus"];
+                roleId?: string;
+                twoFactor?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    resendUserInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    resetUserTwoFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    revokeUserSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRoles: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Campo de ordenação; `-` inverte. Aceita: label (padrão), createdAt. */
+                sort?: string;
+                status?: components["schemas"]["RoleStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPublicProducts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProductList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAttributes: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Aceita: position (padrão), name. */
+                sort?: string;
+                status?: components["schemas"]["RecordStatus"];
+                inputType?: components["schemas"]["AttributeType"];
+                isVariant?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createAttribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttributeInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAttribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateAttribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttributeInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttributeDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteAttribute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProducts: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Aceita: name (padrão), position, createdAt. */
+                sort?: string;
+                status?: components["schemas"]["ProductStatus"];
+                kind?: components["schemas"]["ProductKind"];
+                published?: boolean;
+                trackStock?: boolean;
+                lowStock?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProductAttributes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductAttributes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    setProductPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductPublication"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateProductImages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageOrder"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    addProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ImageUpload"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listPermissions: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Campo de ordenação; `-` inverte. Aceita: module (padrão), label, slug. */
+                sort?: string;
+                module?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getPermission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listAuditLogs: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Campo de ordenação; `-` inverte. Aceita: -createdAt (padrão), createdAt. */
+                sort?: string;
+                actorId?: string;
+                action?: string;
+                entityType?: string;
+                entityId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAuditLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listSuppliers: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Aceita: legalName (padrão), createdAt. */
+                sort?: string;
+                status?: components["schemas"]["RecordStatus"];
+                /** @description Sigla da UF. */
+                state?: string;
+                documentType?: components["schemas"]["DocumentType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listStock: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Aceita: product (padrão), quantity, value. */
+                sort?: string;
+                productId?: string;
+                belowMin?: boolean;
+                outOfStock?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStockVariant: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockStatement"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listStockMovements: {
+        parameters: {
+            query?: {
+                page?: components["parameters"]["Page"];
+                /** @description 10, 20 (padrão), 50 ou 100. */
+                perPage?: components["parameters"]["PerPage"];
+                /** @description Busca sem diferenciar maiúsculas nem acentos. */
+                q?: components["parameters"]["Q"];
+                /** @description Aceita: number (padrão -number), occurredAt. */
+                sort?: string;
+                type?: components["schemas"]["MovementType"];
+                reason?: components["schemas"]["MovementReason"];
+                status?: components["schemas"]["MovementStatus"];
+                supplierId?: string;
+                productId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStockMovementOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementOptions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createStockEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createStockExit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createStockAdjustment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStockMovement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateStockMovementNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovementNotesInput"];
+            };
+        };
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reverseStockMovement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovementDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: {
+                /** @description Período do gráfico. */
+                days?: 7 | 30 | 90;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ok. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             500: components["responses"]["InternalError"];
         };
     };

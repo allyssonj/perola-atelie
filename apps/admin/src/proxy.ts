@@ -3,7 +3,11 @@ import { buildCsp } from "@/lib/csp";
 
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  const csp = buildCsp(nonce, process.env.NODE_ENV === "development");
+  const csp = buildCsp(
+    nonce,
+    process.env.NODE_ENV === "development",
+    process.env.MEDIA_HOSTS,
+  );
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);

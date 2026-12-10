@@ -62,6 +62,45 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
+type Attribute struct {
+	ID        uuid.UUID
+	Name      string
+	Slug      string
+	InputType string
+	IsVariant bool
+	Status    string
+	Position  int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
+}
+
+type AttributeOption struct {
+	ID          uuid.UUID
+	AttributeID uuid.UUID
+	Label       string
+	Slug        string
+	ColorHex    *string
+	Position    int32
+	Status      string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
+type AuditLog struct {
+	ID          uuid.UUID
+	ActorUserID uuid.NullUUID
+	Action      string
+	EntityType  string
+	EntityID    uuid.NullUUID
+	Changes     []byte
+	Ip          *netip.Addr
+	UserAgent   *string
+	RequestID   *string
+	CreatedAt   time.Time
+}
+
 type ContactMessage struct {
 	ID                 uuid.UUID
 	Name               string
@@ -81,6 +120,73 @@ type ContactMessage struct {
 	AnonymizedAt       *time.Time
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+}
+
+type Permission struct {
+	ID             uuid.UUID
+	Slug           string
+	Label          string
+	Module         string
+	Description    string
+	SuperAdminOnly bool
+	DeprecatedAt   *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type Product struct {
+	ID          uuid.UUID
+	Name        string
+	Slug        string
+	Kind        string
+	Summary     string
+	Description string
+	Includes    []string
+	PriceCents  pgtype.Int4
+	MadeToOrder bool
+	TrackStock  bool
+	Status      string
+	Published   bool
+	PublishedAt *time.Time
+	Position    int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
+type ProductAttributeValue struct {
+	ProductID   uuid.UUID
+	AttributeID uuid.UUID
+	OptionID    uuid.NullUUID
+	ValueText   *string
+}
+
+type ProductImage struct {
+	ID         uuid.UUID
+	ProductID  uuid.UUID
+	StorageKey string
+	Alt        string
+	Position   int32
+	Width      int32
+	Height     int32
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type ProductVariant struct {
+	ID            uuid.UUID
+	ProductID     uuid.UUID
+	Sku           string
+	OptionsKey    string
+	PriceCents    pgtype.Int4
+	StockQuantity int32
+	MinStock      int32
+	AvgCostCents  pgtype.Int4
+	Status        string
+	Position      int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	DeletedAt     *time.Time
 }
 
 type RiverJob struct {
@@ -132,6 +238,24 @@ type RiverQueue struct {
 	UpdatedAt time.Time
 }
 
+type Role struct {
+	ID          uuid.UUID
+	Label       string
+	Slug        string
+	Status      string
+	Description string
+	IsSystem    bool
+	Require2fa  bool
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+	DeletedAt   *time.Time
+}
+
+type RolePermission struct {
+	RoleID       uuid.UUID
+	PermissionID uuid.UUID
+}
+
 type Session struct {
 	ID            uuid.UUID
 	UserID        uuid.UUID
@@ -147,13 +271,63 @@ type Session struct {
 	UpdatedAt     time.Time
 }
 
+type StockMovement struct {
+	ID                   uuid.UUID
+	Number               int64
+	Type                 string
+	Reason               string
+	SupplierID           uuid.NullUUID
+	DocumentNumber       string
+	OccurredAt           time.Time
+	Notes                string
+	Status               string
+	ReversesMovementID   uuid.NullUUID
+	ReversedByMovementID uuid.NullUUID
+	CreatedBy            uuid.UUID
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
+type StockMovementItem struct {
+	ID            uuid.UUID
+	Seq           int64
+	MovementID    uuid.UUID
+	VariantID     uuid.UUID
+	Quantity      int32
+	Delta         int32
+	UnitCostCents pgtype.Int4
+	BalanceAfter  int32
+}
+
+type Supplier struct {
+	ID           uuid.UUID
+	LegalName    string
+	TradeName    string
+	DocumentType *string
+	Document     *string
+	ContactName  string
+	Phone        string
+	Email        string
+	Zip          string
+	Street       string
+	Number       string
+	Complement   string
+	District     string
+	City         string
+	State        string
+	Notes        string
+	Status       string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
+}
+
 type User struct {
 	ID               uuid.UUID
 	Name             string
 	Email            string
 	PasswordHash     *string
 	Status           string
-	IsSuperAdmin     bool
 	TotpSecretEnc    []byte
 	TotpEnabledAt    *time.Time
 	TotpLastStep     pgtype.Int8
@@ -174,6 +348,13 @@ type UserRecoveryCode struct {
 	CreatedAt time.Time
 }
 
+type UserRole struct {
+	UserID     uuid.UUID
+	RoleID     uuid.UUID
+	AssignedBy uuid.NullUUID
+	AssignedAt time.Time
+}
+
 type UserToken struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID
@@ -183,4 +364,10 @@ type UserToken struct {
 	UsedAt      *time.Time
 	RequestedIp *netip.Addr
 	CreatedAt   time.Time
+}
+
+type VariantOption struct {
+	VariantID   uuid.UUID
+	AttributeID uuid.UUID
+	OptionID    uuid.UUID
 }

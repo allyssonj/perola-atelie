@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	dbgen "github.com/allyssonj/perola-atelie/apps/api/db/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/audit"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/crypto"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/database"
 )
@@ -84,6 +85,9 @@ func (s *Service) ConfirmTwoFactor(ctx context.Context, p Principal, code string
 		if err != nil {
 			return err
 		}
+		if err := audit.Record(ctx, tx, userEntry("auth.2fa_enabled", user.ID)); err != nil {
+			return err
+		}
 		if p.Session.Restricted {
 			if err := q.UnrestrictSession(ctx, p.Session.ID); err != nil {
 				return fmt.Errorf("auth: liberar sessão: %w", err)
@@ -101,7 +105,7 @@ func (s *Service) ConfirmTwoFactor(ctx context.Context, p Principal, code string
 // DisableTwoFactor desliga o 2FA. Pede a senha e um código (do aplicativo ou de
 // recuperação). Não vale quando o 2FA é obrigatório para o usuário.
 func (s *Service) DisableTwoFactor(ctx context.Context, p Principal, password, code string) error {
-	if TwoFactorRequired(p.User) {
+	if p.Access.Require2FA {
 		return &ConflictError{Message: "O 2FA é obrigatório para a sua conta e não pode ser desligado."}
 	}
 	if !TwoFactorEnabled(p.User) {
@@ -124,7 +128,7 @@ func (s *Service) DisableTwoFactor(ctx context.Context, p Principal, password, c
 			return fmt.Errorf("auth: revogar sessões: %w", err)
 		}
 		s.opts.Logger.InfoContext(ctx, "2FA desligado", "event", "auth.2fa_disabled", "user_id", p.User.ID)
-		return nil
+		return audit.Record(ctx, tx, userEntry("auth.2fa_disabled", p.User.ID))
 	})
 }
 
@@ -142,7 +146,10 @@ func (s *Service) RegenerateRecoveryCodes(ctx context.Context, p Principal, pass
 	err := database.InTx(ctx, s.opts.Pool, func(tx pgx.Tx) error {
 		var err error
 		codes, err = s.replaceRecoveryCodes(ctx, dbgen.New(tx), p.User.ID)
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, tx, userEntry("auth.recovery_codes_regenerated", p.User.ID))
 	})
 	if err != nil {
 		return nil, err

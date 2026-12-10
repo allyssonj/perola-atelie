@@ -8,6 +8,7 @@ describe("parseServerEnv", () => {
     expect(parseServerEnv({})).toEqual({
       API_URL: undefined,
       API_INTERNAL_TOKEN: undefined,
+      WEB_REVALIDATE_TOKEN: undefined,
       NEXT_PUBLIC_SITE_URL: undefined,
     });
   });
@@ -22,6 +23,7 @@ describe("parseServerEnv", () => {
     ).toEqual({
       API_URL: undefined,
       API_INTERNAL_TOKEN: undefined,
+      WEB_REVALIDATE_TOKEN: undefined,
       NEXT_PUBLIC_SITE_URL: undefined,
     });
   });
@@ -63,5 +65,11 @@ describe("parseServerEnv", () => {
 
   it("não cobra o token quando não há API", () => {
     expect(() => parseServerEnv({ API_INTERNAL_TOKEN: "curto" })).not.toThrow();
+  });
+
+  it("recusa token de revalidação curto", () => {
+    expect(() => parseServerEnv({ WEB_REVALIDATE_TOKEN: "curto" })).toThrow(
+      /WEB_REVALIDATE_TOKEN/,
+    );
   });
 });

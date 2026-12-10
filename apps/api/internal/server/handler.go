@@ -2,42 +2,94 @@
 package server
 
 import (
-	"context"
 	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	apigen "github.com/allyssonj/perola-atelie/apps/api/api/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/audit"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/auth"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/catalog"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/contact"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/dashboard"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/inventory"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/httpx"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/images"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/rbac"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/suppliers"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/system"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/users"
 )
 
 // MaxBodyBytes é o limite padrão do corpo de uma requisição JSON.
 const MaxBodyBytes = 1 << 20
 
+// maxUploadBytes cobre a foto e a moldura do multipart. Só a rota de envio usa.
+const maxUploadBytes = images.MaxBytes + MaxBodyBytes
+
+func bodyLimit(r *http.Request) int64 {
+	if r.Method == http.MethodPost && strings.HasPrefix(r.URL.Path, "/v1/admin/products/") && strings.HasSuffix(r.URL.Path, "/images") {
+		return maxUploadBytes
+	}
+	return MaxBodyBytes
+}
+
 // API junta os módulos que implementam as operações do OpenAPI. Cada módulo novo
 // entra aqui como campo embutido; o compilador garante que nenhuma operação do
-// contrato fique sem implementação.
+// contrato fique sem implementação. Os aliases existem porque vários campos
+// embutidos chamados Handler colidiriam.
 type API struct {
 	*system.Handler
-	// authAPI traz as operações de /v1/auth/... (login, sessão, senha, 2FA).
-	// O alias existe porque dois campos embutidos chamados Handler colidiriam.
 	*authAPI
-	Contacts *contact.Handler
+	*contactAPI
+	*contactAdminAPI
+	*rbacAPI
+	*usersAPI
+	*auditAPI
+	*catalogAPI
+	*suppliersAPI
+	*inventoryAPI
+	*dashboardAPI
 }
 
-type authAPI = auth.Handler
+type (
+	authAPI         = auth.Handler
+	contactAPI      = contact.Handler
+	contactAdminAPI = contact.AdminHandler
+	rbacAPI         = rbac.Handler
+	usersAPI        = users.Handler
+	auditAPI        = audit.Handler
+	catalogAPI      = catalog.Handler
+	suppliersAPI    = suppliers.Handler
+	inventoryAPI    = inventory.Handler
+	dashboardAPI    = dashboard.Handler
+)
 
-// NewAPI junta os módulos. Qualquer um pode ser nil em testes que não chegam a chamá-lo.
-func NewAPI(sys *system.Handler, authHandler *auth.Handler, contacts *contact.Handler) API {
-	return API{Handler: sys, authAPI: authHandler, Contacts: contacts}
+// Modules são os handlers de cada módulo. Qualquer um pode ser nil em testes que
+// não chegam a chamá-lo.
+type Modules struct {
+	System       *system.Handler
+	Auth         *auth.Handler
+	Contact      *contact.Handler
+	ContactAdmin *contact.AdminHandler
+	RBAC         *rbac.Handler
+	Users        *users.Handler
+	Audit        *audit.Handler
+	Catalog      *catalog.Handler
+	Suppliers    *suppliers.Handler
+	Inventory    *inventory.Handler
+	Dashboard    *dashboard.Handler
 }
 
-// CreateContactMessage delega ao módulo de contato.
-func (a API) CreateContactMessage(ctx context.Context, req apigen.CreateContactMessageRequestObject) (apigen.CreateContactMessageResponseObject, error) {
-	return a.Contacts.CreateContactMessage(ctx, req)
+// NewAPI junta os módulos.
+func NewAPI(m Modules) API {
+	return API{
+		Handler: m.System, authAPI: m.Auth, contactAPI: m.Contact, contactAdminAPI: m.ContactAdmin,
+		rbacAPI: m.RBAC, usersAPI: m.Users, auditAPI: m.Audit, catalogAPI: m.Catalog,
+		suppliersAPI: m.Suppliers, inventoryAPI: m.Inventory,
+		dashboardAPI: m.Dashboard,
+	}
 }
 
 var _ apigen.StrictServerInterface = API{}
@@ -68,6 +120,14 @@ func NewHandler(opts HandlerOptions) (http.Handler, error) {
 				httpx.Fail(w, r, http.StatusBadRequest, requestErrorDetail(err))
 			},
 			ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+				// Erro de domínio (404, 409, 422...): responde como ele pede.
+				var domain *httpx.Error
+				if errors.As(err, &domain) {
+					p := httpx.NewProblem(domain.Status, domain.Detail)
+					p.Errors = domain.Fields
+					httpx.WriteProblem(w, r, p)
+					return
+				}
 				opts.Logger.ErrorContext(r.Context(), "erro ao tratar a requisição",
 					"request_id", httpx.RequestID(r.Context()),
 					"method", r.Method,
@@ -95,7 +155,7 @@ func NewHandler(opts HandlerOptions) (http.Handler, error) {
 		httpx.RequestIDMiddleware,
 		httpx.AccessLog(opts.Logger),
 		httpx.SecureHeaders,
-		httpx.MaxBody(MaxBodyBytes),
+		httpx.MaxBody(bodyLimit),
 		httpx.RequireInternalToken(publicPaths),
 	), nil
 }

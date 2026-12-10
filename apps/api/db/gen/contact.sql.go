@@ -12,12 +12,106 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteContactMessage = `-- name: DeleteContactMessage :exec
+DELETE FROM contact_messages WHERE id = $1
+`
+
+func (q *Queries) DeleteContactMessage(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteContactMessage, id)
+	return err
+}
+
 const getContactMessage = `-- name: GetContactMessage :one
 SELECT id, name, phone, email, interest, message, source, status, consent_at, consent_text_version, ip_hash, notes, handled_by, handled_at, notified_at, anonymized_at, created_at, updated_at FROM contact_messages WHERE id = $1
 `
 
 func (q *Queries) GetContactMessage(ctx context.Context, id uuid.UUID) (ContactMessage, error) {
 	row := q.db.QueryRow(ctx, getContactMessage, id)
+	var i ContactMessage
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Phone,
+		&i.Email,
+		&i.Interest,
+		&i.Message,
+		&i.Source,
+		&i.Status,
+		&i.ConsentAt,
+		&i.ConsentTextVersion,
+		&i.IpHash,
+		&i.Notes,
+		&i.HandledBy,
+		&i.HandledAt,
+		&i.NotifiedAt,
+		&i.AnonymizedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getContactMessageDetail = `-- name: GetContactMessageDetail :one
+SELECT m.id, m.name, m.phone, m.email, m.interest, m.message, m.source, m.status, m.consent_at, m.consent_text_version, m.ip_hash, m.notes, m.handled_by, m.handled_at, m.notified_at, m.anonymized_at, m.created_at, m.updated_at, u.name AS handled_by_name FROM contact_messages m
+LEFT JOIN users u ON u.id = m.handled_by
+WHERE m.id = $1
+`
+
+type GetContactMessageDetailRow struct {
+	ID                 uuid.UUID
+	Name               string
+	Phone              string
+	Email              *string
+	Interest           string
+	Message            string
+	Source             string
+	Status             string
+	ConsentAt          time.Time
+	ConsentTextVersion string
+	IpHash             []byte
+	Notes              *string
+	HandledBy          uuid.NullUUID
+	HandledAt          *time.Time
+	NotifiedAt         *time.Time
+	AnonymizedAt       *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	HandledByName      *string
+}
+
+func (q *Queries) GetContactMessageDetail(ctx context.Context, id uuid.UUID) (GetContactMessageDetailRow, error) {
+	row := q.db.QueryRow(ctx, getContactMessageDetail, id)
+	var i GetContactMessageDetailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Phone,
+		&i.Email,
+		&i.Interest,
+		&i.Message,
+		&i.Source,
+		&i.Status,
+		&i.ConsentAt,
+		&i.ConsentTextVersion,
+		&i.IpHash,
+		&i.Notes,
+		&i.HandledBy,
+		&i.HandledAt,
+		&i.NotifiedAt,
+		&i.AnonymizedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.HandledByName,
+	)
+	return i, err
+}
+
+const getContactMessageForUpdate = `-- name: GetContactMessageForUpdate :one
+SELECT id, name, phone, email, interest, message, source, status, consent_at, consent_text_version, ip_hash, notes, handled_by, handled_at, notified_at, anonymized_at, created_at, updated_at FROM contact_messages WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) GetContactMessageForUpdate(ctx context.Context, id uuid.UUID) (ContactMessage, error) {
+	row := q.db.QueryRow(ctx, getContactMessageForUpdate, id)
 	var i ContactMessage
 	err := row.Scan(
 		&i.ID,
@@ -87,6 +181,107 @@ func (q *Queries) InsertContactMessage(ctx context.Context, arg InsertContactMes
 	return i, err
 }
 
+const listContactMessages = `-- name: ListContactMessages :many
+SELECT m.id, m.name, m.phone, m.email, m.interest, m.message, m.source, m.status, m.consent_at, m.consent_text_version, m.ip_hash, m.notes, m.handled_by, m.handled_at, m.notified_at, m.anonymized_at, m.created_at, m.updated_at, count(*) OVER () AS total FROM contact_messages m
+WHERE ($1::text IS NULL OR m.status = $1)
+  AND ($2::text IS NULL OR m.interest = $2)
+  AND ($3::timestamptz IS NULL OR m.created_at >= $3)
+  AND ($4::timestamptz IS NULL OR m.created_at < $4)
+  AND ($5::text IS NULL
+       OR unaccent(m.name || ' ' || m.phone || ' ' || coalesce(m.email::text, '') || ' ' || m.message)
+          ILIKE unaccent($5))
+ORDER BY
+  CASE WHEN $6::text = 'name' THEN m.name END,
+  CASE WHEN $6::text = '-name' THEN m.name END DESC,
+  CASE WHEN $6::text = 'status' THEN m.status END,
+  CASE WHEN $6::text = '-status' THEN m.status END DESC,
+  CASE WHEN $6::text = 'createdAt' THEN m.created_at END,
+  m.created_at DESC, m.id DESC
+LIMIT $8 OFFSET $7
+`
+
+type ListContactMessagesParams struct {
+	Status     *string
+	Interest   *string
+	FromTime   *time.Time
+	ToTime     *time.Time
+	Q          *string
+	Sort       string
+	PageOffset int32
+	PageLimit  int32
+}
+
+type ListContactMessagesRow struct {
+	ID                 uuid.UUID
+	Name               string
+	Phone              string
+	Email              *string
+	Interest           string
+	Message            string
+	Source             string
+	Status             string
+	ConsentAt          time.Time
+	ConsentTextVersion string
+	IpHash             []byte
+	Notes              *string
+	HandledBy          uuid.NullUUID
+	HandledAt          *time.Time
+	NotifiedAt         *time.Time
+	AnonymizedAt       *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	Total              int64
+}
+
+func (q *Queries) ListContactMessages(ctx context.Context, arg ListContactMessagesParams) ([]ListContactMessagesRow, error) {
+	rows, err := q.db.Query(ctx, listContactMessages,
+		arg.Status,
+		arg.Interest,
+		arg.FromTime,
+		arg.ToTime,
+		arg.Q,
+		arg.Sort,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListContactMessagesRow{}
+	for rows.Next() {
+		var i ListContactMessagesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Phone,
+			&i.Email,
+			&i.Interest,
+			&i.Message,
+			&i.Source,
+			&i.Status,
+			&i.ConsentAt,
+			&i.ConsentTextVersion,
+			&i.IpHash,
+			&i.Notes,
+			&i.HandledBy,
+			&i.HandledAt,
+			&i.NotifiedAt,
+			&i.AnonymizedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markContactMessageNotified = `-- name: MarkContactMessageNotified :exec
 UPDATE contact_messages
 SET notified_at = now()
@@ -95,5 +290,30 @@ WHERE id = $1 AND notified_at IS NULL
 
 func (q *Queries) MarkContactMessageNotified(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, markContactMessageNotified, id)
+	return err
+}
+
+const updateContactMessage = `-- name: UpdateContactMessage :exec
+UPDATE contact_messages
+SET status = $1, notes = $2, handled_by = $3, handled_at = $4
+WHERE id = $5
+`
+
+type UpdateContactMessageParams struct {
+	Status    string
+	Notes     *string
+	HandledBy uuid.NullUUID
+	HandledAt *time.Time
+	ID        uuid.UUID
+}
+
+func (q *Queries) UpdateContactMessage(ctx context.Context, arg UpdateContactMessageParams) error {
+	_, err := q.db.Exec(ctx, updateContactMessage,
+		arg.Status,
+		arg.Notes,
+		arg.HandledBy,
+		arg.HandledAt,
+		arg.ID,
+	)
 	return err
 }

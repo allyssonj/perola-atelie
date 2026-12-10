@@ -1,0 +1,15 @@
+# TLS automático. O Caddy descarta o X-Forwarded-For que o visitante mandar e
+# grava o IP real, de que dependem os limites de tentativas da API.
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=63072000; includeSubDomains"
+	reverse_proxy web:3000
+}
+
+{$ADMIN_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 11MB
+	}
+	reverse_proxy admin:3000
+}

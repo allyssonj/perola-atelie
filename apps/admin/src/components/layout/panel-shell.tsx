@@ -2,20 +2,91 @@
 
 import { cn } from "@perola-atelie/ui/lib/utils";
 import {
+  ArrowRightLeftIcon,
+  BoxesIcon,
+  HistoryIcon,
   HouseIcon,
+  KeyRoundIcon,
+  ListIcon,
+  MailIcon,
   MenuIcon,
+  PackageIcon,
   ShieldCheckIcon,
+  TagsIcon,
+  TruckIcon,
   UserRoundIcon,
+  UsersIcon,
   XIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useId, useState } from "react";
 
-type NavItem = { href: string; label: string; icon: typeof HouseIcon };
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof HouseIcon;
+  /** Sem a permission, o item não aparece. */
+  permission?: string;
+};
 
 const fullNav: NavItem[] = [
   { href: "/", label: "Dashboard", icon: HouseIcon },
+  {
+    href: "/mensagens",
+    label: "Mensagens",
+    icon: MailIcon,
+    permission: "contact-messages.list",
+  },
+  {
+    href: "/produtos",
+    label: "Produtos",
+    icon: PackageIcon,
+    permission: "products.list",
+  },
+  {
+    href: "/atributos",
+    label: "Atributos",
+    icon: ListIcon,
+    permission: "attributes.list",
+  },
+  {
+    href: "/estoque",
+    label: "Estoque",
+    icon: BoxesIcon,
+    permission: "stock.view",
+  },
+  {
+    href: "/estoque/movimentacoes",
+    label: "Movimentações",
+    icon: ArrowRightLeftIcon,
+    permission: "stock-movements.list",
+  },
+  {
+    href: "/fornecedores",
+    label: "Fornecedores",
+    icon: TruckIcon,
+    permission: "suppliers.list",
+  },
+  {
+    href: "/usuarios",
+    label: "Usuários",
+    icon: UsersIcon,
+    permission: "users.list",
+  },
+  { href: "/roles", label: "Roles", icon: TagsIcon, permission: "roles.list" },
+  {
+    href: "/permissoes",
+    label: "Permissões",
+    icon: KeyRoundIcon,
+    permission: "permissions.list",
+  },
+  {
+    href: "/auditoria",
+    label: "Auditoria",
+    icon: HistoryIcon,
+    permission: "audit-logs.list",
+  },
   { href: "/conta", label: "Minha conta", icon: UserRoundIcon },
 ];
 
@@ -45,11 +116,13 @@ function isActive(pathname: string, href: string, items: NavItem[]) {
 export function PanelShell({
   userName,
   restricted,
+  permissions,
   signOut,
   children,
 }: {
   userName: string;
   restricted: boolean;
+  permissions: string[];
   /** `<form>` de saída, já ligado à Server Action. */
   signOut: ReactNode;
   children: ReactNode;
@@ -57,7 +130,11 @@ export function PanelShell({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const menuId = useId();
-  const items = restricted ? restrictedNav : fullNav;
+  const items = restricted
+    ? restrictedNav
+    : fullNav.filter(
+        (item) => !item.permission || permissions.includes(item.permission),
+      );
 
   // Fecha o menu ao trocar de página. `pathname` só serve de gatilho.
   // biome-ignore lint/correctness/useExhaustiveDependencies: fechar a cada navegação

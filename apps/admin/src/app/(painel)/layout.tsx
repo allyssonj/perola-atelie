@@ -1,3 +1,5 @@
+import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { Toaster } from "sonner";
 import { PanelShell } from "@/components/layout/panel-shell";
 import { SignOutButton } from "@/components/layout/sign-out-button";
 import { requireSession } from "@/lib/session";
@@ -8,15 +10,21 @@ import { requireSession } from "@/lib/session";
  * rodam a cada navegação no cliente).
  */
 export default async function PanelLayout({ children }: LayoutProps<"/">) {
-  const { user, session } = await requireSession({ allowRestricted: true });
+  const { user, session, permissions } = await requireSession({
+    allowRestricted: true,
+  });
 
   return (
-    <PanelShell
-      userName={user.name}
-      restricted={session.restricted}
-      signOut={<SignOutButton />}
-    >
-      {children}
-    </PanelShell>
+    <NuqsAdapter>
+      <PanelShell
+        userName={user.name}
+        restricted={session.restricted}
+        permissions={permissions}
+        signOut={<SignOutButton />}
+      >
+        {children}
+      </PanelShell>
+      <Toaster position="bottom-right" />
+    </NuqsAdapter>
   );
 }

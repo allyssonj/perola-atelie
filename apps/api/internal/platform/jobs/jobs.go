@@ -31,6 +31,8 @@ type Options struct {
 	MaxWorkers int
 	// JobTimeout limita cada execução (padrão 1 minuto).
 	JobTimeout time.Duration
+	// Periodic são as tarefas agendadas.
+	Periodic []*river.PeriodicJob
 }
 
 // New cria o cliente com os workers registrados. Chame Start para processar.
@@ -43,9 +45,10 @@ func New(pool *pgxpool.Pool, workers *river.Workers, logger *slog.Logger, opts O
 	}
 
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:     logger,
-		Workers:    workers,
-		JobTimeout: opts.JobTimeout,
+		Logger:       logger,
+		Workers:      workers,
+		JobTimeout:   opts.JobTimeout,
+		PeriodicJobs: opts.Periodic,
 		Queues: map[string]river.QueueConfig{
 			river.QueueDefault: {MaxWorkers: opts.MaxWorkers},
 		},

@@ -32,6 +32,16 @@ export HTTP_ADDR="${E2E_API_ADDR:-127.0.0.1:8080}"
 export E2E_API_URL="http://$HTTP_ADDR"
 export E2E_API_TOKEN="$INTERNAL_TOKEN"
 
+# Catálogo: fotos em disco, servidas pela própria API, e o aviso de revalidação
+# apontando para o site de teste. MEDIA_HOSTS precisa valer já no build do Next.
+export E2E_WEB_URL="http://127.0.0.1:3101"
+export STORAGE_DRIVER=disk
+export STORAGE_DISK_PATH="$api_dir/var/media"
+export MEDIA_PUBLIC_URL="http://localhost:${HTTP_ADDR##*:}/media"
+export MEDIA_HOSTS="http://localhost:${HTTP_ADDR##*:}"
+export WEB_REVALIDATE_URL="$E2E_WEB_URL/api/revalidate"
+export WEB_REVALIDATE_TOKEN="${WEB_REVALIDATE_TOKEN:-dev-revalidate-0123456789abcdef0123456789}"
+
 echo "==> compilando a API"
 (cd "$api_dir" && go build -o "$root/.api-e2e.bin" ./cmd/api)
 trap 'cleanup; rm -f "$root/.api-e2e.bin"' EXIT

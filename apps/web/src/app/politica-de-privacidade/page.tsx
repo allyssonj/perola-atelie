@@ -21,6 +21,7 @@ const sections = [
     paragraphs: [
       "No formulário de contato: seu nome, seu WhatsApp, seu e-mail (opcional), o assunto e a mensagem que você escrever.",
       "Não pedimos CPF, endereço ou dados de pagamento pelo site. O endereço de entrega e o pagamento são combinados depois, na conversa pelo WhatsApp.",
+      "Para barrar envios em massa, usamos o endereço IP de quem envia. Guardamos só um código embaralhado dele, que não permite recuperar o endereço.",
     ],
   },
   {
@@ -45,13 +46,14 @@ const sections = [
   {
     title: "Com quem os dados são compartilhados",
     paragraphs: [
-      "Com as empresas que mantêm o site no ar (hospedagem) e, quando você escolhe conversar por lá, com o WhatsApp, que tem política de privacidade própria.",
+      "Sua mensagem é lida só por quem é da equipe do ateliê. Ela passa pelas empresas que mantêm o site no ar (hospedagem) e o e-mail que nos avisa dela e, quando você escolhe conversar por lá, pelo WhatsApp, que tem política de privacidade própria.",
     ],
   },
   {
     title: "Por quanto tempo guardamos",
     paragraphs: [
-      "Pelo tempo necessário para atender o seu contato e o seu pedido. Depois disso, as mensagens são apagadas, salvo o que a lei obrigar a guardar.",
+      "Pelo tempo necessário para atender o seu contato e o seu pedido. Depois disso, a mensagem é arquivada e, passados 12 meses do envio, apagamos dela tudo o que identifica você (nome, WhatsApp, e-mail e texto), salvo o que a lei obrigar a guardar.",
+      "Você pode pedir para apagarmos antes disso.",
     ],
   },
   {

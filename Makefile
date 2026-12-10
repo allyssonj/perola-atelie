@@ -27,7 +27,7 @@ up: ## Sobe PostgreSQL, Valkey e Mailpit e espera ficarem saudáveis
 
 .PHONY: down
 down: ## Para os serviços (mantém os dados)
-	docker compose down
+	docker compose --profile dev down
 
 .PHONY: migrate
 migrate: $(API_ENV) ## Aplica as migrações do banco

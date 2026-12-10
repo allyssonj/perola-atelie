@@ -14,16 +14,26 @@ import (
 
 	apigen "github.com/allyssonj/perola-atelie/apps/api/api/gen"
 	dbgen "github.com/allyssonj/perola-atelie/apps/api/db/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/audit"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/auth"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/catalog"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/contact"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/dashboard"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/inventory"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/cache"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/config"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/crypto"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/database"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/httpx"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/jobs"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/mailer"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/ratelimit"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/storage"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/rbac"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/retention"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/suppliers"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/system"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/users"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/version"
 )
 
@@ -67,7 +77,19 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		AEAD:     aead,
 		AdminURL: cfg.AdminURL,
 	})
-	queue, err := jobs.New(pool, workers, logger, jobs.Options{})
+	files, err := newStorage(cfg)
+	if err != nil {
+		return err
+	}
+	river.AddWorker(workers, &catalog.RevalidateWorker{
+		Cache: catalog.NewCache(valkey), URL: cfg.WebRevalidateURL, Token: cfg.WebRevalidateToken,
+	})
+	river.AddWorker(workers, &catalog.DeleteObjectWorker{Storage: files})
+	river.AddWorker(workers, &catalog.SweepWorker{Storage: files, DB: pool})
+	river.AddWorker(workers, &retention.Worker{DB: pool, Logger: logger})
+	queue, err := jobs.New(pool, workers, logger, jobs.Options{
+		Periodic: append(catalog.PeriodicJobs(), retention.PeriodicJobs()...),
+	})
 	if err != nil {
 		return err
 	}
@@ -89,7 +111,17 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("server: ler o OpenAPI: %w", err)
 	}
-	authRules := auth.RulesFromSpec(spec)
+	authRules, err := auth.RulesFromSpec(spec)
+	if err != nil {
+		return err
+	}
+	permissions, err := rbac.Catalog(spec)
+	if err != nil {
+		return err
+	}
+	if err := rbac.Sync(ctx, pool, permissions); err != nil {
+		return err
+	}
 
 	sys := system.New(system.Options{
 		Environment: cfg.Env,
@@ -108,14 +140,38 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		Logger:    logger,
 	})
 
+	catalogService := catalog.NewService(catalog.Options{
+		Pool: pool, Storage: files, Cache: valkey, Jobs: queue, Logger: logger,
+	})
 	handler, err := NewHandler(HandlerOptions{
 		Logger:        logger,
 		InternalToken: cfg.InternalToken,
-		API:           NewAPI(sys, auth.NewHandler(authService, logger), contact.NewHandler(contactService, logger)),
-		Middlewares:   []apigen.MiddlewareFunc{auth.Middleware(authService, authRules)},
+		API: NewAPI(Modules{
+			System:       sys,
+			Auth:         auth.NewHandler(authService, logger),
+			Contact:      contact.NewHandler(contactService, logger),
+			ContactAdmin: contact.NewAdminHandler(pool, cfg.Location()),
+			RBAC:         rbac.NewHandler(pool),
+			Users:        users.NewHandler(pool, authService),
+			Audit:        audit.NewHandler(pool, cfg.Location()),
+			Suppliers:    suppliers.NewHandler(pool),
+			Catalog:      catalog.NewHandler(catalogService),
+			Inventory:    inventory.NewHandler(inventory.NewService(pool, catalogService, cfg.Location())),
+			Dashboard:    dashboard.NewHandler(pool, valkey, "perola:dashboard", cfg.Location(), logger),
+		}),
+		Middlewares: []apigen.MiddlewareFunc{auth.Middleware(authService, authRules)},
 	})
 	if err != nil {
 		return err
+	}
+
+	// Em desenvolvimento a própria API serve as fotos, sem token (como o domínio
+	// público do R2 em produção).
+	if disk, ok := files.(*storage.Disk); ok {
+		root := http.NewServeMux()
+		root.Handle("GET /media/", httpx.SecureHeaders(disk.Handler("/media/")))
+		root.Handle("/", handler)
+		handler = root
 	}
 
 	// A fila não deve parar junto com o sinal: ela termina o que está rodando no desligamento.
@@ -175,6 +231,17 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	logger.InfoContext(ctx, "desligado")
 	return nil
+}
+
+// newStorage escolhe onde as fotos ficam.
+func newStorage(cfg config.Config) (storage.Storage, error) {
+	if cfg.StorageDriver == config.StorageR2 {
+		return storage.NewR2(storage.R2Options{
+			AccountID: cfg.R2AccountID, Bucket: cfg.R2Bucket, AccessKeyID: cfg.R2AccessKeyID,
+			SecretAccessKey: cfg.R2SecretAccessKey, PublicURL: cfg.MediaPublicURL,
+		}), nil
+	}
+	return storage.NewDisk(cfg.StorageDiskPath, cfg.MediaPublicURL)
 }
 
 // argon2Params converte a configuração nos parâmetros do Argon2id.

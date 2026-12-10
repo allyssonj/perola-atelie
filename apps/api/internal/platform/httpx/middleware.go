@@ -129,10 +129,10 @@ func SecureHeaders(next http.Handler) http.Handler {
 
 // MaxBody limita o corpo das requisições (acima disso a leitura falha e a
 // rota responde 400/413). Rotas de upload definem o próprio limite.
-func MaxBody(limit int64) func(http.Handler) http.Handler {
+func MaxBody(limit func(*http.Request) int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			r.Body = http.MaxBytesReader(w, r.Body, limit)
+			r.Body = http.MaxBytesReader(w, r.Body, limit(r))
 			next.ServeHTTP(w, r)
 		})
 	}

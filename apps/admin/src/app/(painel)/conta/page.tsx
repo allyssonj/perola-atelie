@@ -65,6 +65,10 @@ export default async function AccountPage() {
         <h2 id="sessions-title" className="text-xl">
           Sessões abertas
         </h2>
+        <p className="text-small text-muted-foreground">
+          IP e navegador servem para você reconhecer cada acesso e são apagados
+          30 dias depois que a sessão termina.
+        </p>
         {sessions.ok ? (
           <SessionsList sessions={sessions.data.data} />
         ) : (

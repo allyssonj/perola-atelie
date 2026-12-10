@@ -1,0 +1,130 @@
+# Produção em uma VPS. Rodar da raiz do repositório:
+#   docker compose -f deploy/compose.yaml --env-file deploy/.env up -d --build
+# Só o Caddy publica portas; API, banco e cache ficam na rede interna.
+name: perola-producao
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "5"
+
+services:
+  postgres:
+    <<: *service
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_DB: perola
+      POSTGRES_USER: perola
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U perola -d perola"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Cache, rate limit e desafios de 2FA: tudo descartável, sem volume.
+  valkey:
+    <<: *service
+    image: valkey/valkey:9-alpine
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Passo próprio: a versão nova só sobe se as migrações passarem.
+  migrate:
+    build: &api-build
+      context: ../apps/api
+      args:
+        VERSION: ${VERSION:-dev}
+    image: perola-api:${VERSION:-dev}
+    command: ["migrate", "up"]
+    env_file: ${ENV_FILE:-.env}
+    environment: &api-env
+      APP_ENV: production
+      DATABASE_URL: postgres://perola:${POSTGRES_PASSWORD}@postgres:5432/perola?sslmode=disable
+      VALKEY_URL: valkey://valkey:6379
+      ADMIN_URL: https://${ADMIN_DOMAIN:?defina ADMIN_DOMAIN}
+      STORAGE_DRIVER: r2
+      WEB_REVALIDATE_URL: http://web:3000/api/revalidate
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *service
+    build: *api-build
+    image: perola-api:${VERSION:-dev}
+    env_file: ${ENV_FILE:-.env}
+    environment: *api-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+
+  web:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: deploy/next.Dockerfile
+      args:
+        APP: web
+        MEDIA_HOSTS: ${MEDIA_HOSTS:?defina MEDIA_HOSTS}
+        NEXT_PUBLIC_SITE_URL: https://${SITE_DOMAIN:?defina SITE_DOMAIN}
+    image: perola-web:${VERSION:-dev}
+    environment:
+      API_URL: http://api:8080
+      API_INTERNAL_TOKEN: ${INTERNAL_TOKEN:?defina INTERNAL_TOKEN}
+      WEB_REVALIDATE_TOKEN: ${WEB_REVALIDATE_TOKEN:?defina WEB_REVALIDATE_TOKEN}
+      NEXT_PUBLIC_SITE_URL: https://${SITE_DOMAIN}
+      MEDIA_HOSTS: ${MEDIA_HOSTS}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  admin:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: deploy/next.Dockerfile
+      args:
+        APP: admin
+    image: perola-admin:${VERSION:-dev}
+    environment:
+      API_URL: http://api:8080
+      API_INTERNAL_TOKEN: ${INTERNAL_TOKEN}
+      MEDIA_HOSTS: ${MEDIA_HOSTS}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    <<: *service
+    image: caddy:2-alpine
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - admin
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

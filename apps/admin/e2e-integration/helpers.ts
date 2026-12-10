@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, randomInt } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
 export const MAILPIT_URL =
@@ -22,6 +23,15 @@ export async function switchVisitorIp(page: Page) {
 /** Senha forte e aleatória (passa nas regras: 12+ caracteres, fora da lista de comuns). */
 export function randomPassword(): string {
   return `Pérola-${randomBytes(9).toString("base64url")}-ok`;
+}
+
+export async function expectAccessible(page: Page) {
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(
+    results.violations.filter(
+      (item) => item.impact === "serious" || item.impact === "critical",
+    ),
+  ).toEqual([]);
 }
 
 // ------------------------------------------------------------------ Mailpit

@@ -1,6 +1,10 @@
+import { join } from "node:path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Só nas imagens Docker (deploy/next.Dockerfile): em dev e CI, `next start`.
+  output: process.env.NEXT_STANDALONE ? "standalone" : undefined,
+  outputFileTracingRoot: join(process.cwd(), "../.."),
   poweredByHeader: false,
   // Pacotes do monorepo publicados como código-fonte TypeScript.
   transpilePackages: ["@perola-atelie/ui", "@perola-atelie/api-client"],
@@ -11,6 +15,11 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  experimental: {
+    // A foto vai por Server Action: 10 MB do arquivo mais a moldura do envio.
+    serverActions: { bodySizeLimit: "11mb" },
+    proxyClientMaxBodySize: "11mb",
   },
   async headers() {
     return [

@@ -22,10 +22,23 @@ const serverEnvSchema = z
     API_URL: optionalUrl,
     /** Segredo compartilhado com a API (`INTERNAL_TOKEN` de lá). Nunca vai para o navegador. */
     API_INTERNAL_TOKEN: optionalSecret,
+    /** Segredo do aviso que a API manda para `/api/revalidate` (`WEB_REVALIDATE_TOKEN` de lá). */
+    WEB_REVALIDATE_TOKEN: optionalSecret,
     /** URL pública do site, usada em canonical, sitemap e Open Graph. */
     NEXT_PUBLIC_SITE_URL: optionalUrl,
   })
   .superRefine((value, ctx) => {
+    if (
+      value.WEB_REVALIDATE_TOKEN &&
+      value.WEB_REVALIDATE_TOKEN.length < MIN_INTERNAL_TOKEN_LENGTH
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["WEB_REVALIDATE_TOKEN"],
+        message: `precisa ter ao menos ${MIN_INTERNAL_TOKEN_LENGTH} caracteres`,
+      });
+    }
+
     if (!value.API_URL) return;
 
     if (!value.API_INTERNAL_TOKEN) {
@@ -51,6 +64,7 @@ export function parseServerEnv(
   const parsed = serverEnvSchema.safeParse({
     API_URL: source.API_URL,
     API_INTERNAL_TOKEN: source.API_INTERNAL_TOKEN,
+    WEB_REVALIDATE_TOKEN: source.WEB_REVALIDATE_TOKEN,
     NEXT_PUBLIC_SITE_URL: source.NEXT_PUBLIC_SITE_URL,
   });
 

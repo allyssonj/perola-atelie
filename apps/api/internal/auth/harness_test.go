@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"regexp"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -22,17 +23,25 @@ import (
 
 	apigen "github.com/allyssonj/perola-atelie/apps/api/api/gen"
 	dbgen "github.com/allyssonj/perola-atelie/apps/api/db/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/audit"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/auth"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/catalog"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/contact"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/dashboard"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/inventory"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/cache"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/crypto"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/database"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/jobs"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/mailer"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/ratelimit"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/storage"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/testenv"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/rbac"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/server"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/suppliers"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/system"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/users"
 )
 
 const (
@@ -60,6 +69,11 @@ func (c *clock) Advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
+const (
+	mediaURL        = "http://midia.test/media"
+	revalidateToken = "token-de-revalidacao-do-teste-000"
+)
+
 // env é um ambiente completo: PostgreSQL e Valkey reais, fila River e um Mailer falso.
 type env struct {
 	t       *testing.T
@@ -72,6 +86,9 @@ type env struct {
 	aead    *crypto.AEAD
 	queue   *jobs.Client
 	hasher  *crypto.Hasher
+	files   *storage.Disk
+	// site conta os avisos de revalidação recebidos pela "landing".
+	site *atomic.Int32
 }
 
 func newEnv(t *testing.T) *env {
@@ -102,6 +119,22 @@ func newEnv(t *testing.T) *env {
 
 	workers := river.NewWorkers()
 	river.AddWorker(workers, &auth.EmailWorker{Queries: q, Mailer: rec, AEAD: aead, AdminURL: adminURL})
+	files, err := storage.NewDisk(t.TempDir(), mediaURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site := &atomic.Int32{}
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer "+revalidateToken {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		site.Add(1)
+	}))
+	t.Cleanup(web.Close)
+	prefix := "teste:" + uuid.NewString()
+	river.AddWorker(workers, &catalog.RevalidateWorker{Cache: catalog.NewCache(valkey), URL: web.URL, Token: revalidateToken})
+	river.AddWorker(workers, &catalog.DeleteObjectWorker{Storage: files})
 	queue, err := jobs.New(pool, workers, logger, jobs.Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +149,6 @@ func newEnv(t *testing.T) *env {
 	})
 
 	clk := &clock{t: time.Date(2026, 12, 10, 12, 0, 0, 7, time.UTC)}
-	prefix := "teste:" + uuid.NewString()
 	svc := auth.NewService(auth.Options{
 		Pool:        pool,
 		Hasher:      hasher,
@@ -135,21 +167,43 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, err := auth.RulesFromSpec(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	permissions, err := rbac.Catalog(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rbac.Sync(t.Context(), pool, permissions); err != nil {
+		t.Fatal(err)
+	}
+	catalogService := catalog.NewService(catalog.Options{
+		Pool: pool, Storage: files, Cache: valkey, Jobs: queue, Logger: logger,
+	})
 	handler, err := server.NewHandler(server.HandlerOptions{
 		Logger:        logger,
 		InternalToken: internalToken,
-		API: server.NewAPI(
-			system.New(system.Options{Environment: "test", Version: "t", Database: pinger{}, Cache: pinger{}, Clock: q, Logger: logger}),
-			auth.NewHandler(svc, logger),
-			contact.NewHandler(nil, logger),
-		),
-		Middlewares: []apigen.MiddlewareFunc{auth.Middleware(svc, auth.RulesFromSpec(spec))},
+		API: server.NewAPI(server.Modules{
+			System:       system.New(system.Options{Environment: "test", Version: "t", Database: pinger{}, Cache: pinger{}, Clock: q, Logger: logger}),
+			Auth:         auth.NewHandler(svc, logger),
+			Contact:      contact.NewHandler(nil, logger),
+			ContactAdmin: contact.NewAdminHandler(pool, time.UTC),
+			RBAC:         rbac.NewHandler(pool),
+			Users:        users.NewHandler(pool, svc),
+			Audit:        audit.NewHandler(pool, time.UTC),
+			Suppliers:    suppliers.NewHandler(pool),
+			Catalog:      catalog.NewHandler(catalogService),
+			Inventory:    inventory.NewHandler(inventory.NewService(pool, catalogService, time.UTC)),
+			Dashboard:    dashboard.NewHandler(pool, valkey, prefix+":dashboard", time.UTC, logger),
+		}),
+		Middlewares: []apigen.MiddlewareFunc{auth.Middleware(svc, rules)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return &env{t: t, pool: pool, q: q, svc: svc, handler: handler, mail: rec, clock: clk, aead: aead, queue: queue, hasher: hasher}
+	return &env{t: t, pool: pool, q: q, svc: svc, handler: handler, mail: rec, clock: clk, aead: aead, queue: queue, hasher: hasher, files: files, site: site}
 }
 
 type pinger struct{}
@@ -224,7 +278,7 @@ func (c *client) do(method, path string, body any) response {
 
 // --------------------------------------------------------------- dados
 
-// createUser cria um usuário ativo direto no banco (a criação pelo painel é da Fase 3).
+// createUser cria um usuário ativo direto no banco, como super admin ou com a role `admin`.
 func (e *env) createUser(email, password string, superAdmin bool) dbgen.User {
 	e.t.Helper()
 
@@ -232,10 +286,15 @@ func (e *env) createUser(email, password string, superAdmin bool) dbgen.User {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	u, err := e.q.CreateUser(e.t.Context(), dbgen.CreateUserParams{Name: "Maria Silva", Email: email, Status: auth.StatusPending, IsSuperAdmin: superAdmin})
+	u, err := e.q.CreateUser(e.t.Context(), dbgen.CreateUserParams{Name: "Maria Silva", Email: email, Status: auth.StatusPending})
 	if err != nil {
 		e.t.Fatal(err)
 	}
+	slug := rbac.Admin
+	if superAdmin {
+		slug = rbac.SuperAdmin
+	}
+	e.assignRole(u.ID, slug)
 	if err := e.q.SetUserPassword(e.t.Context(), dbgen.SetUserPasswordParams{ID: u.ID, PasswordHash: &hash}); err != nil {
 		e.t.Fatal(err)
 	}
@@ -244,6 +303,18 @@ func (e *env) createUser(email, password string, superAdmin bool) dbgen.User {
 		e.t.Fatal(err)
 	}
 	return u
+}
+
+// assignRole dá a role (pelo slug) ao usuário.
+func (e *env) assignRole(userID uuid.UUID, slug string) {
+	e.t.Helper()
+	roleID, err := e.q.LockRoleBySlug(e.t.Context(), slug)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.q.InsertUserRoles(e.t.Context(), dbgen.InsertUserRolesParams{UserID: userID, RoleIds: []uuid.UUID{roleID}}); err != nil {
+		e.t.Fatal(err)
+	}
 }
 
 // login entra com e-mail e senha e devolve o resultado bruto.

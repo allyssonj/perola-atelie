@@ -2,17 +2,31 @@
 
 Site da Pérola Ateliê — crochê feito à mão em Altamira-PA, com envio para todo
 o Brasil. Hoje o projeto é a landing page (kit sousplat + xícara e sousplat
-avulso); a área administrativa vem depois.
+avulso), com um painel para o catálogo, o estoque, as mensagens e os acessos.
 
 | Pasta       | O que é                                               | Estado          |
 | ----------- | ----------------------------------------------------- | --------------- |
 | `apps/web`  | Landing page em Next.js                               | Pronta          |
-| `apps/api`  | API em Go + PostgreSQL + Valkey                       | Fases 0 a 2 prontas |
-| `apps/admin` | Painel administrativo em Next.js (login, 2FA, conta) | Fase 2 pronta   |
+| `apps/api`  | API em Go + PostgreSQL + Valkey                       | Fases 0 a 7 prontas |
+| `apps/admin` | Painel administrativo em Next.js (dashboard, catálogo, estoque, fornecedores, mensagens, acessos, auditoria) | Pronto |
 | `packages/ui` | Tokens da marca e componentes shadcn compartilhados | Pronto          |
 | `packages/api-client` | Cliente TypeScript gerado do OpenAPI          | Pronto          |
-| `docs/`     | Arquitetura, contrato da API e plano do backend       | —               |
+| `deploy/`   | Produção: Docker Compose, Caddy, backup e restauração | Ainda não publicado |
+| `docs/`     | Arquitetura, contrato da API, plano do backend e operação | —          |
 | `DESIGN.md` | Cores, tipografia, enfeites, componentes e movimento  | —               |
+
+## Subir tudo para testar
+
+Só precisa de Node, pnpm e Docker (a API roda em contêiner):
+
+```bash
+pnpm install
+pnpm dev     # site :3001, painel :3200, API :8080, e-mails :18025
+```
+
+O link para criar a senha do painel (`dev@perola.test`) sai no fim do comando e
+no Mailpit. Ctrl+C para os apps; `make down` para os contêineres. Mudou o código
+Go? `docker compose --profile dev restart api`.
 
 ## Rodar a landing page
 
@@ -91,7 +105,8 @@ em uma máquina nova: `pnpm exec playwright install chromium`.
 | `NEXT_PUBLIC_SITE_URL` | Endereço público do site (canonical, sitemap, Open Graph)       |
 | `API_URL`              | URL da API Go. Vazia = catálogo local e formulário via WhatsApp |
 | `API_INTERNAL_TOKEN`   | Segredo compartilhado com a API (`INTERNAL_TOKEN`); obrigatório se `API_URL` existir |
-| `MEDIA_HOSTS`          | Domínios de onde as fotos dos produtos podem ser carregadas     |
+| `MEDIA_HOSTS`          | Domínios (ou origens, em dev) de onde as fotos dos produtos podem ser carregadas |
+| `WEB_REVALIDATE_TOKEN` | Segredo do aviso de catálogo novo que a API manda para `/api/revalidate` |
 
 ## Antes de publicar
 
@@ -112,6 +127,8 @@ O build avisa no terminal enquanto houver dado provisório. O que falta trocar:
   (Go, `postgres:19-alpine`, `valkey/valkey:9-alpine`).
 - [Contrato da API](docs/api-contrato.md) — o que o front já espera do backend.
 - [Plano do backend e do painel](docs/plano-backend-admin.md) — o que será
-  implementado no `apps/api` e no painel administrativo, por fases (as Fases 0, 1 e 2
-  estão prontas).
+  implementado no `apps/api` e no painel administrativo, por fases (as Fases 0 a 7
+  estão prontas; da 8 faltam os itens que dependem de contas e domínios reais).
+- [Operação](docs/operacao.md) — subir, atualizar, fazer backup, restaurar e
+  trocar segredos em produção.
 - [Design](DESIGN.md) — sistema visual.

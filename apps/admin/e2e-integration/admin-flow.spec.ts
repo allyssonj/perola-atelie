@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { catalogFlow } from "./catalog-flow";
 import {
   linkFrom,
   randomPassword,
@@ -7,6 +8,8 @@ import {
   TotpClock,
   waitForMail,
 } from "./helpers";
+import { permissionsFlow } from "./permissions-flow";
+import { stockFlow } from "./stock-flow";
 
 /**
  * "Pronto quando" da Fase 2: o super admin do seed define a senha, ativa o 2FA,
@@ -222,9 +225,11 @@ test.describe
 
     // A API limita as tentativas de login por e-mail: a área logada é verificada
     // na mesma entrada deste teste, sem abrir outra sessão.
-    test("código de recuperação entra uma vez; Minha conta, 2FA obrigatório e acessibilidade", async ({
+    test("código de recuperação entra uma vez; Minha conta, 2FA obrigatório, permissões, catálogo e acessibilidade", async ({
       page,
+      browser,
     }) => {
+      test.slow();
       await switchVisitorIp(page);
       await signIn(page, password);
       await expect(page).toHaveURL(/\/entrar\/verificacao$/);
@@ -283,6 +288,18 @@ test.describe
         await expect(
           page.getByRole("button", { name: "Gerar novos códigos" }),
         ).toBeVisible();
+      });
+
+      await test.step("permissões: role, pessoa convidada e 403", async () => {
+        await permissionsFlow(page, browser);
+      });
+
+      await test.step("catálogo: cadastrar, publicar e ver no site", async () => {
+        await catalogFlow(page, browser);
+      });
+
+      await test.step("fornecedor, estoque e dashboard", async () => {
+        await stockFlow(page);
       });
 
       await test.step("sem violações sérias de acessibilidade", async () => {

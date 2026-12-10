@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	dbgen "github.com/allyssonj/perola-atelie/apps/api/db/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/audit"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/crypto"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/database"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/jobs"
@@ -50,7 +51,9 @@ const (
 
 // Limites de tentativas. Janela fixa, contada no Valkey.
 var (
-	loginIPRules    = []ratelimit.Rule{{Name: "auth:login:ip", Limit: 20, Window: 10 * time.Minute}}
+	loginIPRules = []ratelimit.Rule{{Name: "auth:login:ip", Limit: 20, Window: 10 * time.Minute}}
+	// A chave é e-mail + IP: só por e-mail, qualquer um trancaria a conta alheia
+	// por um dia. Tentativas de vários IPs esbarram no bloqueio da conta.
 	loginEmailRules = []ratelimit.Rule{
 		{Name: "auth:login:email:10m", Limit: 8, Window: 10 * time.Minute},
 		{Name: "auth:login:email:24h", Limit: 40, Window: 24 * time.Hour},
@@ -149,6 +152,18 @@ func (s *Service) limit(ctx context.Context, key string, rules []ratelimit.Rule,
 	return nil
 }
 
+// userEntry é um registro em que a própria pessoa é autora e alvo.
+func userEntry(action string, userID uuid.UUID) audit.Entry {
+	return audit.Entry{Actor: userID, Action: action, EntityType: "user", EntityID: userID}
+}
+
+// auditLog grava fora de transação: falhar aqui não desfaz o que já aconteceu.
+func (s *Service) auditLog(ctx context.Context, entry audit.Entry) {
+	if err := audit.Record(ctx, s.opts.Pool, entry); err != nil {
+		s.opts.Logger.ErrorContext(ctx, "registrar auditoria", "action", entry.Action, "error", err)
+	}
+}
+
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
 }
@@ -177,11 +192,8 @@ type LoginResult struct {
 	Session     *SessionGrant
 	ChallengeID string
 	User        *dbgen.User
+	Access      Access
 }
-
-// TwoFactorRequired diz se o 2FA é obrigatório para o usuário. Hoje vale para o
-// super admin; a Fase 3 acrescenta o campo `require_2fa` das roles.
-func TwoFactorRequired(u dbgen.User) bool { return u.IsSuperAdmin }
 
 // TwoFactorEnabled diz se o usuário já tem o 2FA ligado.
 func TwoFactorEnabled(u dbgen.User) bool { return u.TotpEnabledAt != nil }
@@ -195,7 +207,7 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Client
 			return LoginResult{}, err
 		}
 	}
-	if err := s.limit(ctx, email, loginEmailRules, true); err != nil {
+	if err := s.limit(ctx, email+"|"+meta.IP, loginEmailRules, true); err != nil {
 		return LoginResult{}, err
 	}
 
@@ -211,6 +223,14 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Client
 	locked := user.LockedUntil != nil && user.LockedUntil.After(now)
 	if user.Status != StatusActive || user.PasswordHash == nil || locked {
 		// Mesma resposta e mesmo gasto de tempo de uma senha errada.
+		return LoginResult{}, s.rejectUnknown(ctx, password)
+	}
+
+	access, err := LoadAccess(ctx, s.q, user.ID)
+	if err != nil {
+		return LoginResult{}, err
+	}
+	if !access.CanSignIn() {
 		return LoginResult{}, s.rejectUnknown(ctx, password)
 	}
 
@@ -235,20 +255,20 @@ func (s *Service) Login(ctx context.Context, email, password string, meta Client
 		}
 		return LoginResult{Status: LoginTwoFactorRequired, ChallengeID: id}, nil
 
-	case TwoFactorRequired(user):
+	case access.Require2FA:
 		// 2FA exigido e ainda não configurado: sessão restrita, só para configurar.
 		grant, err := s.finishLogin(ctx, user, true, meta)
 		if err != nil {
 			return LoginResult{}, err
 		}
-		return LoginResult{Status: LoginTwoFactorSetupNeeded, Session: &grant, User: &user}, nil
+		return LoginResult{Status: LoginTwoFactorSetupNeeded, Session: &grant, User: &user, Access: access}, nil
 
 	default:
 		grant, err := s.finishLogin(ctx, user, false, meta)
 		if err != nil {
 			return LoginResult{}, err
 		}
-		return LoginResult{Status: LoginAuthenticated, Session: &grant, User: &user}, nil
+		return LoginResult{Status: LoginAuthenticated, Session: &grant, User: &user, Access: access}, nil
 	}
 }
 
@@ -269,6 +289,8 @@ func (s *Service) registerFailure(ctx context.Context, user dbgen.User) {
 		return
 	}
 	s.opts.Logger.InfoContext(ctx, "falha de login", "event", "auth.login_failed", "user_id", user.ID, "failures", count)
+	// Ninguém está logado: o registro não tem autor, só a conta visada.
+	s.auditLog(ctx, audit.Entry{Action: "auth.login_failed", EntityType: "user", EntityID: user.ID})
 
 	if d := lockDuration(int(count)); d > 0 {
 		until := s.now().Add(d)
@@ -312,6 +334,7 @@ func (s *Service) finishLogin(ctx context.Context, user dbgen.User, restricted b
 		return SessionGrant{}, err
 	}
 	s.opts.Logger.InfoContext(ctx, "login", "event", "auth.login", "user_id", user.ID, "restricted", restricted)
+	s.auditLog(ctx, userEntry("auth.login", user.ID))
 	return grant, nil
 }
 
@@ -371,6 +394,14 @@ func (s *Service) LoginTwoFactor(ctx context.Context, challengeID, code string, 
 		return LoginResult{}, ErrInvalidCredentials
 	}
 
+	access, err := LoadAccess(ctx, s.q, user.ID)
+	if err != nil {
+		return LoginResult{}, err
+	}
+	if !access.CanSignIn() {
+		return LoginResult{}, ErrInvalidCredentials
+	}
+
 	ok, err := s.verifySecondFactor(ctx, user, code, true)
 	if err != nil {
 		return LoginResult{}, err
@@ -387,7 +418,7 @@ func (s *Service) LoginTwoFactor(ctx context.Context, challengeID, code string, 
 	if err != nil {
 		return LoginResult{}, err
 	}
-	return LoginResult{Status: LoginAuthenticated, Session: &grant, User: &user}, nil
+	return LoginResult{Status: LoginAuthenticated, Session: &grant, User: &user, Access: access}, nil
 }
 
 // verifySecondFactor confere um código TOTP (6 dígitos) ou, se permitido, de recuperação.
@@ -469,6 +500,16 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 		return Principal{}, fmt.Errorf("auth: buscar usuário: %w", err)
 	}
 
+	access, err := LoadAccess(ctx, s.q, user.ID)
+	if err != nil {
+		return Principal{}, err
+	}
+	if !access.CanSignIn() {
+		return Principal{}, ErrUnauthenticated
+	}
+	// Role passou a exigir 2FA com a sessão aberta: vira restrita até configurar.
+	session.Restricted = session.Restricted || (access.Require2FA && !TwoFactorEnabled(user))
+
 	if now.Sub(session.LastSeenAt) > touchInterval {
 		idle := minTime(now.Add(s.opts.IdleTTL), session.ExpiresAt)
 		if err := s.q.TouchSession(ctx, dbgen.TouchSessionParams{ID: session.ID, Now: now, IdleExpiresAt: idle}); err != nil {
@@ -477,7 +518,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Principal, er
 			session.LastSeenAt, session.IdleExpiresAt = now, idle
 		}
 	}
-	return Principal{User: user, Session: session}, nil
+	return Principal{User: user, Session: session, Access: access}, nil
 }
 
 // Logout encerra a sessão atual.
@@ -487,6 +528,7 @@ func (s *Service) Logout(ctx context.Context, p Principal) error {
 		return fmt.Errorf("auth: encerrar sessão: %w", err)
 	}
 	s.opts.Logger.InfoContext(ctx, "logout", "event", "auth.logout", "user_id", p.User.ID)
+	s.auditLog(ctx, userEntry("auth.logout", p.User.ID))
 	return nil
 }
 
@@ -532,6 +574,7 @@ func (s *Service) RevokeSession(ctx context.Context, p Principal, id uuid.UUID) 
 	if rows == 0 {
 		return ErrNotFound
 	}
+	s.auditLog(ctx, userEntry("auth.session_revoked", p.User.ID))
 	return nil
 }
 
@@ -588,6 +631,9 @@ func (s *Service) ForgotPassword(ctx context.Context, email string, meta ClientM
 	return database.InTx(ctx, s.opts.Pool, func(tx pgx.Tx) error {
 		token, err := s.issueToken(ctx, tx, user, TokenPasswordReset, passwordResetTTL, meta)
 		if err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, tx, audit.Entry{Action: "auth.password_reset_requested", EntityType: "user", EntityID: user.ID}); err != nil {
 			return err
 		}
 		return s.enqueueEmail(ctx, tx, EmailPasswordReset, user.ID, token)
@@ -682,7 +728,7 @@ func (s *Service) consumeToken(ctx context.Context, kind, token, password string
 			event = "auth.invite_accepted"
 		}
 		s.opts.Logger.InfoContext(ctx, event, "event", event, "user_id", user.ID)
-		return nil
+		return audit.Record(ctx, tx, userEntry(event, user.ID))
 	})
 	return err
 }
@@ -725,6 +771,9 @@ func (s *Service) ChangePassword(ctx context.Context, p Principal, current, next
 			return fmt.Errorf("auth: revogar sessões: %w", err)
 		}
 		s.opts.Logger.InfoContext(ctx, "senha trocada", "event", "auth.password_changed", "user_id", p.User.ID)
+		if err := audit.Record(ctx, tx, userEntry("auth.password_changed", p.User.ID)); err != nil {
+			return err
+		}
 		return s.enqueueEmail(ctx, tx, EmailPasswordChanged, p.User.ID, "")
 	})
 }

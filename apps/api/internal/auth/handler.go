@@ -27,14 +27,19 @@ func meta(ctx context.Context) ClientMeta {
 	return ClientMeta{IP: httpx.ClientIP(ctx), UserAgent: httpx.UserAgent(ctx)}
 }
 
-func toAuthUser(u dbgen.User) apigen.AuthUser {
+func toAuthUser(u dbgen.User, a Access) apigen.AuthUser {
+	roles := make([]apigen.RoleRef, 0, len(a.Roles))
+	for _, r := range a.Roles {
+		roles = append(roles, apigen.RoleRef{Id: r.ID, Label: r.Label, Slug: r.Slug, Status: apigen.RoleStatus(r.Status)})
+	}
 	return apigen.AuthUser{
+		Roles:             roles,
 		Id:                u.ID,
 		Name:              u.Name,
 		Email:             u.Email,
-		IsSuperAdmin:      u.IsSuperAdmin,
+		IsSuperAdmin:      a.IsSuperAdmin,
 		TwoFactorEnabled:  TwoFactorEnabled(u),
-		TwoFactorRequired: TwoFactorRequired(u),
+		TwoFactorRequired: a.Require2FA,
 	}
 }
 
@@ -48,7 +53,7 @@ func toLoginResult(res LoginResult) apigen.LoginResult {
 		out.ChallengeId = &id
 	}
 	if res.User != nil {
-		u := toAuthUser(*res.User)
+		u := toAuthUser(*res.User, res.Access)
 		out.User = &u
 	}
 	return out
@@ -154,7 +159,8 @@ func (h *Handler) GetMe(ctx context.Context, _ apigen.GetMeRequestObject) (apige
 		return apigen.GetMe401ApplicationProblemPlusJSONResponse{UnauthorizedApplicationProblemPlusJSONResponse: unauthorized(ctx, "")}, nil
 	}
 	return apigen.GetMe200JSONResponse{
-		User: toAuthUser(p.User),
+		User:        toAuthUser(p.User, p.Access),
+		Permissions: p.Access.Permissions,
 		Session: apigen.SessionInfo{
 			Id:         p.Session.ID,
 			ExpiresAt:  minTime(p.Session.ExpiresAt, p.Session.IdleExpiresAt).UTC(),

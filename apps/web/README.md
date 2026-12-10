@@ -7,7 +7,7 @@ Landing page da Pérola Ateliê. Como rodar, scripts e variáveis estão no
 
 ```
 src/
-├── app/                 Rotas, metadata, robots, sitemap, manifest, imagem OG
+├── app/                 Rotas, metadata, robots, sitemap, manifest, imagem OG, api/revalidate
 ├── components/
 │   ├── layout/          Cabeçalho, rodapé, menu do celular, botão do WhatsApp
 │   ├── sections/        Uma seção da página por arquivo (hero, produtos, FAQ…)

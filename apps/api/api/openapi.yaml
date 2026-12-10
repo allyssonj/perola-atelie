@@ -18,6 +18,55 @@ servers:
 security:
   - InternalToken: []
 
+# Catálogo de permissions: a fonte da verdade. A API o espelha na tabela
+# `permissions` na partida; toda `x-permission` precisa existir aqui. Fases
+# futuras acrescentam as suas junto com as rotas.
+x-permission-catalog:
+  - { slug: contact-messages.list, label: Listar mensagens, module: Mensagens, superAdminOnly: false }
+  - { slug: contact-messages.view, label: Ver mensagem, module: Mensagens, superAdminOnly: false }
+  - { slug: contact-messages.update, label: Tratar mensagem, module: Mensagens, superAdminOnly: false }
+  - { slug: contact-messages.delete, label: Excluir mensagem, module: Mensagens, superAdminOnly: false }
+  - { slug: products.list, label: Listar produtos, module: Produtos, superAdminOnly: false }
+  - { slug: products.view, label: Ver produto, module: Produtos, superAdminOnly: false }
+  - { slug: products.create, label: Criar produto, module: Produtos, superAdminOnly: false }
+  - { slug: products.update, label: Editar produto, module: Produtos, superAdminOnly: false }
+  - { slug: products.delete, label: Excluir produto, module: Produtos, superAdminOnly: false }
+  - { slug: products.publish, label: Publicar produto no site, module: Produtos, superAdminOnly: false }
+  - { slug: attributes.list, label: Listar atributos, module: Atributos, superAdminOnly: false }
+  - { slug: attributes.view, label: Ver atributo, module: Atributos, superAdminOnly: false }
+  - { slug: attributes.create, label: Criar atributo, module: Atributos, superAdminOnly: false }
+  - { slug: attributes.update, label: Editar atributo, module: Atributos, superAdminOnly: false }
+  - { slug: attributes.delete, label: Excluir atributo, module: Atributos, superAdminOnly: false }
+  - { slug: users.list, label: Listar usuários, module: Usuários, superAdminOnly: true }
+  - { slug: users.view, label: Ver usuário, module: Usuários, superAdminOnly: true }
+  - { slug: users.create, label: Convidar usuário, module: Usuários, superAdminOnly: true }
+  - { slug: users.update, label: Editar usuário, module: Usuários, superAdminOnly: true }
+  - { slug: users.delete, label: Excluir usuário, module: Usuários, superAdminOnly: true }
+  - { slug: users.reset-access, label: Recuperar acesso de usuário, module: Usuários, superAdminOnly: true }
+  - { slug: roles.list, label: Listar roles, module: Roles, superAdminOnly: true }
+  - { slug: roles.view, label: Ver role, module: Roles, superAdminOnly: true }
+  - { slug: roles.create, label: Criar role, module: Roles, superAdminOnly: true }
+  - { slug: roles.update, label: Editar role, module: Roles, superAdminOnly: true }
+  - { slug: roles.delete, label: Excluir role, module: Roles, superAdminOnly: true }
+  - { slug: permissions.list, label: Listar permissões, module: Permissões, superAdminOnly: true }
+  - { slug: permissions.view, label: Ver permissão, module: Permissões, superAdminOnly: true }
+  - { slug: audit-logs.list, label: Listar auditoria, module: Auditoria, superAdminOnly: true }
+  - { slug: audit-logs.view, label: Ver registro de auditoria, module: Auditoria, superAdminOnly: true }
+  - { slug: suppliers.list, label: Listar fornecedores, module: Fornecedores, superAdminOnly: false }
+  - { slug: suppliers.view, label: Ver fornecedor, module: Fornecedores, superAdminOnly: false }
+  - { slug: suppliers.create, label: Criar fornecedor, module: Fornecedores, superAdminOnly: false }
+  - { slug: suppliers.update, label: Editar fornecedor, module: Fornecedores, superAdminOnly: false }
+  - { slug: suppliers.delete, label: Excluir fornecedor, module: Fornecedores, superAdminOnly: false }
+  - { slug: stock.view, label: Ver posição de estoque, module: Estoque, superAdminOnly: false }
+  - { slug: stock-movements.list, label: Listar movimentações, module: Movimentações, superAdminOnly: false }
+  - { slug: stock-movements.view, label: Ver movimentação, module: Movimentações, superAdminOnly: false }
+  - { slug: stock-movements.create-entry, label: Registrar entrada, module: Movimentações, superAdminOnly: false }
+  - { slug: stock-movements.create-exit, label: Registrar saída, module: Movimentações, superAdminOnly: false }
+  - { slug: stock-movements.adjust, label: Ajustar estoque, module: Movimentações, superAdminOnly: false }
+  - { slug: stock-movements.update, label: Editar observações, module: Movimentações, superAdminOnly: false }
+  - { slug: stock-movements.reverse, label: Estornar movimentação, module: Movimentações, superAdminOnly: false }
+  - { slug: dashboard.view, label: Ver o dashboard, module: Dashboard, superAdminOnly: false }
+
 tags:
   - name: Sistema
     description: Sondas e estado do serviço.
@@ -30,11 +79,34 @@ tags:
       repassa em `Authorization: Bearer`). Uma sessão **restrita** (2FA exigido e
       ainda não configurado) só acessa as operações marcadas com
       `x-allow-restricted`.
+  - name: Mensagens
+    description: Mensagens do formulário de contato, no painel.
+  - name: Catálogo
+    description: Produtos publicados no site (rota pública da landing).
+  - name: Produtos
+    description: Produtos, variações e fotos, no painel.
+  - name: Atributos
+    description: Atributos de produto e suas opções.
+  - name: Usuários
+    description: Equipe do painel. Só o super admin.
+  - name: Roles
+    description: Roles e permissions. Só o super admin.
+  - name: Auditoria
+    description: Quem fez o quê. Só o super admin.
+  - name: Fornecedores
+    description: Quem vende material para o ateliê.
+  - name: Estoque
+    description: Posição e extrato.
+  - name: Movimentações
+    description: Entradas, saídas, ajustes e estornos.
+  - name: Dashboard
+    description: Resumo do início do painel.
 
 paths:
   /healthz:
     get:
       operationId: getHealthz
+      x-public: true
       tags: [Sistema]
       summary: A API está de pé
       description: Sonda de vida. Não consulta dependências e não exige credencial.
@@ -50,6 +122,7 @@ paths:
   /readyz:
     get:
       operationId: getReadyz
+      x-public: true
       tags: [Sistema]
       summary: A API pode receber tráfego
       description: |
@@ -73,6 +146,7 @@ paths:
   /v1/status:
     get:
       operationId: getStatus
+      x-public: true
       tags: [Sistema]
       summary: Estado da API para os apps Next
       description: |
@@ -93,6 +167,7 @@ paths:
   /v1/contact-messages:
     post:
       operationId: createContactMessage
+      x-public: true
       tags: [Contato]
       summary: Recebe uma mensagem do formulário de contato
       description: |
@@ -129,6 +204,7 @@ paths:
   /v1/auth/login:
     post:
       operationId: login
+      x-public: true
       tags: [Autenticação]
       summary: Entra com e-mail e senha
       description: |
@@ -161,6 +237,7 @@ paths:
   /v1/auth/login/2fa:
     post:
       operationId: loginTwoFactor
+      x-public: true
       tags: [Autenticação]
       summary: Segunda etapa do login (código TOTP ou de recuperação)
       description: |
@@ -191,6 +268,7 @@ paths:
   /v1/auth/logout:
     post:
       operationId: logout
+      x-authenticated: true
       tags: [Autenticação]
       summary: Encerra a sessão atual
       security:
@@ -208,6 +286,7 @@ paths:
   /v1/auth/me:
     get:
       operationId: getMe
+      x-authenticated: true
       tags: [Autenticação]
       summary: Usuário e sessão atuais
       security:
@@ -229,6 +308,7 @@ paths:
   /v1/auth/password/forgot:
     post:
       operationId: forgotPassword
+      x-public: true
       tags: [Autenticação]
       summary: Pede o link de redefinição de senha
       description: |
@@ -255,6 +335,7 @@ paths:
   /v1/auth/password/reset:
     post:
       operationId: resetPassword
+      x-public: true
       tags: [Autenticação]
       summary: Redefine a senha com o token do e-mail
       description: |
@@ -281,6 +362,7 @@ paths:
   /v1/auth/invite/accept:
     post:
       operationId: acceptInvite
+      x-public: true
       tags: [Autenticação]
       summary: Define a senha do convite (72 h)
       description: Ativa a conta. O login é um passo separado.
@@ -305,6 +387,7 @@ paths:
   /v1/auth/me/password:
     put:
       operationId: changePassword
+      x-authenticated: true
       tags: [Autenticação]
       summary: Troca a própria senha
       description: Pede a senha atual. Revoga as outras sessões e avisa por e-mail.
@@ -334,6 +417,7 @@ paths:
   /v1/auth/me/2fa/setup:
     post:
       operationId: setupTwoFactor
+      x-authenticated: true
       tags: [Autenticação]
       summary: Começa a configurar o 2FA
       description: |
@@ -360,6 +444,7 @@ paths:
   /v1/auth/me/2fa/confirm:
     post:
       operationId: confirmTwoFactor
+      x-authenticated: true
       tags: [Autenticação]
       summary: Confirma o 2FA com um código e recebe os códigos de recuperação
       description: |
@@ -398,11 +483,12 @@ paths:
   /v1/auth/me/2fa/disable:
     post:
       operationId: disableTwoFactor
+      x-authenticated: true
       tags: [Autenticação]
       summary: Desliga o 2FA
       description: |
         Pede a senha e um código. Recusado (409) quando o 2FA é obrigatório para
-        o usuário (super admin).
+        o usuário (alguma role ativa com `require2fa`).
       security:
         - InternalToken: []
           SessionToken: []
@@ -431,6 +517,7 @@ paths:
   /v1/auth/me/2fa/recovery-codes:
     post:
       operationId: regenerateRecoveryCodes
+      x-authenticated: true
       tags: [Autenticação]
       summary: Gera novos códigos de recuperação
       description: Pede a senha e um código. Os códigos antigos deixam de valer.
@@ -466,6 +553,7 @@ paths:
   /v1/auth/me/sessions:
     get:
       operationId: listMySessions
+      x-authenticated: true
       tags: [Autenticação]
       summary: Sessões abertas do usuário
       security:
@@ -486,6 +574,7 @@ paths:
   /v1/auth/me/sessions/{id}:
     delete:
       operationId: revokeMySession
+      x-authenticated: true
       tags: [Autenticação]
       summary: Encerra uma das sessões do usuário
       security:
@@ -508,6 +597,1755 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/admin/contact-messages:
+    get:
+      operationId: listContactMessages
+      x-permission: contact-messages.list
+      tags: [Mensagens]
+      summary: Lista as mensagens
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Campo de ordenação; `-` inverte. Aceita: createdAt (padrão: -createdAt), name, status."
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ContactMessageStatus" }
+        - name: interest
+          in: query
+          schema: { $ref: "#/components/schemas/ContactInterest" }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactMessageList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/contact-messages/{id}:
+    get:
+      operationId: getContactMessage
+      x-permission: contact-messages.view
+      tags: [Mensagens]
+      summary: Detalha uma mensagem
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactMessageDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateContactMessage
+      x-permission: contact-messages.update
+      tags: [Mensagens]
+      summary: Muda a situação e a anotação
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactMessageUpdate"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactMessageDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteContactMessage
+      x-permission: contact-messages.delete
+      tags: [Mensagens]
+      summary: Exclui definitivamente (LGPD)
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/users:
+    get:
+      operationId: listUsers
+      x-permission: users.list
+      tags: [Usuários]
+      summary: Lista a equipe
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Campo de ordenação; `-` inverte. Aceita: name (padrão), email, createdAt, lastLoginAt."
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/UserStatus" }
+        - name: roleId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: twoFactor
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createUser
+      x-permission: users.create
+      tags: [Usuários]
+      summary: Cria a conta e envia o convite
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserInput"
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/users/{id}:
+    get:
+      operationId: getUser
+      x-permission: users.view
+      tags: [Usuários]
+      summary: Detalha um usuário
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateUser
+      x-permission: users.update
+      tags: [Usuários]
+      summary: Edita dados, roles e situação
+      description: "Desativar encerra as sessões e cancela os links pendentes. O último super admin ativo não pode ser desativado nem perder a role."
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserUpdateInput"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteUser
+      x-permission: users.delete
+      tags: [Usuários]
+      summary: Exclui o usuário (lógica, com anonimização)
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/users/{id}/invite:
+    post:
+      operationId: resendUserInvite
+      x-permission: users.reset-access
+      tags: [Usuários]
+      summary: Reenvia o convite (o anterior deixa de valer)
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/users/{id}/reset-2fa:
+    post:
+      operationId: resetUserTwoFactor
+      x-permission: users.reset-access
+      tags: [Usuários]
+      summary: Desliga o 2FA de outra pessoa e encerra as sessões dela
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/users/{id}/sessions:
+    delete:
+      operationId: revokeUserSessions
+      x-permission: users.reset-access
+      tags: [Usuários]
+      summary: Encerra todas as sessões de outra pessoa
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/roles:
+    get:
+      operationId: listRoles
+      x-permission: roles.list
+      tags: [Roles]
+      summary: Lista as roles
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Campo de ordenação; `-` inverte. Aceita: label (padrão), createdAt."
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/RoleStatus" }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createRole
+      x-permission: roles.create
+      tags: [Roles]
+      summary: Cria uma role
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleInput"
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/roles/{id}:
+    get:
+      operationId: getRole
+      x-permission: roles.view
+      tags: [Roles]
+      summary: Detalha uma role
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateRole
+      x-permission: roles.update
+      tags: [Roles]
+      summary: Edita uma role
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleInput"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoleDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteRole
+      x-permission: roles.delete
+      tags: [Roles]
+      summary: Exclui uma role sem usuários
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/products:
+    get:
+      operationId: listPublicProducts
+      x-public: true
+      tags: [Catálogo]
+      summary: Produtos exibidos no site
+      description: Contrato consumido pela landing (`docs/api-contrato.md`). Cache no Valkey.
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicProductList" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/attributes:
+    get:
+      operationId: listAttributes
+      x-permission: attributes.list
+      tags: [Atributos]
+      summary: Lista os atributos
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Aceita: position (padrão), name."
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/RecordStatus" }
+        - name: inputType
+          in: query
+          schema: { $ref: "#/components/schemas/AttributeType" }
+        - name: isVariant
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttributeList" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createAttribute
+      x-permission: attributes.create
+      tags: [Atributos]
+      summary: Cria um atributo
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AttributeInput" }
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttributeDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/attributes/{id}:
+    get:
+      operationId: getAttribute
+      x-permission: attributes.view
+      tags: [Atributos]
+      summary: Detalha um atributo
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttributeDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateAttribute
+      x-permission: attributes.update
+      tags: [Atributos]
+      summary: Edita um atributo e suas opções
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AttributeInput" }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AttributeDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteAttribute
+      x-permission: attributes.delete
+      tags: [Atributos]
+      summary: Exclui um atributo sem uso
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/products:
+    get:
+      operationId: listProducts
+      x-permission: products.list
+      tags: [Produtos]
+      summary: Lista os produtos
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Aceita: name (padrão), position, createdAt."
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ProductStatus" }
+        - name: kind
+          in: query
+          schema: { $ref: "#/components/schemas/ProductKind" }
+        - name: published
+          in: query
+          schema: { type: boolean }
+        - name: trackStock
+          in: query
+          schema: { type: boolean }
+        - name: lowStock
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductList" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createProduct
+      x-permission: products.create
+      tags: [Produtos]
+      summary: Cria um produto (não publicado)
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductInput" }
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/products/attributes:
+    get:
+      operationId: listProductAttributes
+      x-permission: products.view
+      tags: [Produtos]
+      summary: Atributos e opções para o formulário de produto
+      security:
+        - InternalToken: []
+          SessionToken: []
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductAttributes" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/products/{id}:
+    get:
+      operationId: getProduct
+      x-permission: products.view
+      tags: [Produtos]
+      summary: Detalha um produto
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateProduct
+      x-permission: products.update
+      tags: [Produtos]
+      summary: Edita um produto e suas variações
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductInput" }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteProduct
+      x-permission: products.delete
+      tags: [Produtos]
+      summary: Exclui um produto
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/products/{id}/publication:
+    put:
+      operationId: setProductPublication
+      x-permission: products.publish
+      tags: [Produtos]
+      summary: Publica no site ou tira do ar
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductPublication" }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/products/{id}/images:
+    post:
+      operationId: addProductImage
+      x-permission: products.update
+      tags: [Produtos]
+      summary: Envia uma foto (JPEG, PNG ou WebP, até 10 MB)
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: "#/components/schemas/ImageUpload" }
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateProductImages
+      x-permission: products.update
+      tags: [Produtos]
+      summary: Reordena as fotos e altera o texto alternativo
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImageOrder" }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/products/{id}/images/{imageId}:
+    delete:
+      operationId: deleteProductImage
+      x-permission: products.update
+      tags: [Produtos]
+      summary: Exclui uma foto
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - name: imageId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/permissions:
+    get:
+      operationId: listPermissions
+      x-permission: permissions.list
+      tags: [Roles]
+      summary: Lista o catálogo de permissions
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Campo de ordenação; `-` inverte. Aceita: module (padrão), label, slug."
+          schema: { type: string }
+        - name: module
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/permissions/{id}:
+    get:
+      operationId: getPermission
+      x-permission: permissions.view
+      tags: [Roles]
+      summary: Detalha uma permission
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PermissionDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/audit-logs:
+    get:
+      operationId: listAuditLogs
+      x-permission: audit-logs.list
+      tags: [Auditoria]
+      summary: Lista os registros
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Campo de ordenação; `-` inverte. Aceita: -createdAt (padrão), createdAt."
+          schema: { type: string }
+        - name: actorId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: action
+          in: query
+          schema: { type: string }
+        - name: entityType
+          in: query
+          schema: { type: string }
+        - name: entityId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/audit-logs/{id}:
+    get:
+      operationId: getAuditLog
+      x-permission: audit-logs.view
+      tags: [Auditoria]
+      summary: Detalha um registro
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogDetail"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/suppliers:
+    get:
+      operationId: listSuppliers
+      x-permission: suppliers.list
+      tags: [Fornecedores]
+      summary: Lista os fornecedores
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Aceita: legalName (padrão), createdAt."
+          schema: { type: string }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/RecordStatus" }
+        - name: state
+          in: query
+          description: "Sigla da UF."
+          schema: { type: string, maxLength: 2 }
+        - name: documentType
+          in: query
+          schema: { $ref: "#/components/schemas/DocumentType" }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierList" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createSupplier
+      x-permission: suppliers.create
+      tags: [Fornecedores]
+      summary: Cria um fornecedor
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierInput" }
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/suppliers/{id}:
+    get:
+      operationId: getSupplier
+      x-permission: suppliers.view
+      tags: [Fornecedores]
+      summary: Detalha um fornecedor
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateSupplier
+      x-permission: suppliers.update
+      tags: [Fornecedores]
+      summary: Edita um fornecedor
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SupplierInput" }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SupplierDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteSupplier
+      x-permission: suppliers.delete
+      tags: [Fornecedores]
+      summary: Exclui um fornecedor sem movimentações
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "204":
+          description: Ok.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock:
+    get:
+      operationId: listStock
+      x-permission: stock.view
+      tags: [Estoque]
+      summary: Posição de estoque por variação
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Aceita: product (padrão), quantity, value."
+          schema: { type: string }
+        - name: productId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: belowMin
+          in: query
+          schema: { type: boolean }
+        - name: outOfStock
+          in: query
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockList" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock/{id}:
+    get:
+      operationId: getStockVariant
+      x-permission: stock.view
+      tags: [Estoque]
+      summary: Extrato de uma variação
+      description: |
+        `id` é o da variação.
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StockStatement" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock-movements:
+    get:
+      operationId: listStockMovements
+      x-permission: stock-movements.list
+      tags: [Movimentações]
+      summary: Lista as movimentações
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PerPage"
+        - $ref: "#/components/parameters/Q"
+        - name: sort
+          in: query
+          description: "Aceita: number (padrão -number), occurredAt."
+          schema: { type: string }
+        - name: type
+          in: query
+          schema: { $ref: "#/components/schemas/MovementType" }
+        - name: reason
+          in: query
+          schema: { $ref: "#/components/schemas/MovementReason" }
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/MovementStatus" }
+        - name: supplierId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: productId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementList" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock-movements/options:
+    get:
+      operationId: getStockMovementOptions
+      x-permission: stock-movements.list
+      tags: [Movimentações]
+      summary: Variações e fornecedores para os formulários
+      security:
+        - InternalToken: []
+          SessionToken: []
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementOptions" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock-movements/entries:
+    post:
+      operationId: createStockEntry
+      x-permission: stock-movements.create-entry
+      tags: [Movimentações]
+      summary: Registra uma entrada
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MovementInput" }
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock-movements/exits:
+    post:
+      operationId: createStockExit
+      x-permission: stock-movements.create-exit
+      tags: [Movimentações]
+      summary: Registra uma saída
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MovementInput" }
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock-movements/adjustments:
+    post:
+      operationId: createStockAdjustment
+      x-permission: stock-movements.adjust
+      tags: [Movimentações]
+      summary: Ajusta o saldo pela contagem
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MovementInput" }
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock-movements/{id}:
+    get:
+      operationId: getStockMovement
+      x-permission: stock-movements.view
+      tags: [Movimentações]
+      summary: Detalha uma movimentação
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    patch:
+      operationId: updateStockMovementNotes
+      x-permission: stock-movements.update
+      tags: [Movimentações]
+      summary: Edita só as observações
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MovementNotesInput" }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/stock-movements/{id}/reversal:
+    post:
+      operationId: reverseStockMovement
+      x-permission: stock-movements.reverse
+      tags: [Movimentações]
+      summary: Estorna uma movimentação
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "201":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MovementDetail" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/admin/dashboard:
+    get:
+      operationId: getDashboard
+      x-permission: dashboard.view
+      tags: [Dashboard]
+      summary: Indicadores, gráfico e listas do início
+      description: |
+        Cada bloco só vem para quem tem a permission de listar o módulo.
+        Os números podem ter até 30 segundos de atraso.
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - name: days
+          in: query
+          description: "Período do gráfico."
+          schema: { type: integer, enum: [7, 30, 90], default: 30 }
+      responses:
+        "200":
+          description: Ok.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
     InternalToken:
@@ -524,6 +2362,27 @@ components:
         Token de sessão (32 bytes aleatórios, base64url) devolvido pelo login. O
         app Next o guarda em cookie `HttpOnly` e o repassa aqui, **junto** com
         `X-Internal-Token`. No banco fica só o SHA-256.
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, default: 1 }
+    PerPage:
+      name: perPage
+      in: query
+      description: 10, 20 (padrão), 50 ou 100.
+      schema: { type: integer, default: 20 }
+    Q:
+      name: q
+      in: query
+      description: Busca sem diferenciar maiúsculas nem acentos.
+      schema: { type: string, maxLength: 100 }
 
   schemas:
     Health:
@@ -692,7 +2551,7 @@ components:
 
     AuthUser:
       type: object
-      required: [id, name, email, isSuperAdmin, twoFactorEnabled, twoFactorRequired]
+      required: [id, name, email, isSuperAdmin, twoFactorEnabled, twoFactorRequired, roles]
       properties:
         id:
           type: string
@@ -708,6 +2567,11 @@ components:
         twoFactorRequired:
           type: boolean
           description: O 2FA é obrigatório para este usuário.
+        roles:
+          type: array
+          description: Roles ativas.
+          items:
+            $ref: "#/components/schemas/RoleRef"
 
     SessionInfo:
       type: object
@@ -725,8 +2589,13 @@ components:
 
     Me:
       type: object
-      required: [user, session]
+      required: [user, session, permissions]
       properties:
+        permissions:
+          type: array
+          description: Permissões efetivas (união das roles ativas). O super admin recebe o catálogo todo.
+          items:
+            type: string
         user:
           $ref: "#/components/schemas/AuthUser"
         session:
@@ -843,6 +2712,511 @@ components:
           items:
             $ref: "#/components/schemas/SessionSummary"
 
+    PageMeta:
+      type: object
+      required: [page, perPage, total, totalPages]
+      properties:
+        page: { type: integer }
+        perPage: { type: integer }
+        total: { type: integer, format: int64 }
+        totalPages: { type: integer, format: int64 }
+
+    ContactMessageStatus:
+      type: string
+      enum: [new, read, answered, archived]
+      x-enum-varnames: [ContactMessageStatusNew, ContactMessageStatusRead, ContactMessageStatusAnswered, ContactMessageStatusArchived]
+
+    UserStatus:
+      type: string
+      enum: [pending, active, inactive]
+      x-enum-varnames: [UserStatusPending, UserStatusActive, UserStatusInactive]
+
+    RoleStatus:
+      type: string
+      enum: [active, inactive]
+      x-enum-varnames: [RoleStatusActive, RoleStatusInactive]
+
+    RoleRef:
+      type: object
+      required: [id, label, slug, status]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        slug: { type: string }
+        status: { $ref: "#/components/schemas/RoleStatus" }
+
+    ContactMessage:
+      type: object
+      required: [id, name, phone, interest, status, source, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: string, nullable: true }
+        interest: { $ref: "#/components/schemas/ContactInterest" }
+        status: { $ref: "#/components/schemas/ContactMessageStatus" }
+        source: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ContactMessageDetail:
+      type: object
+      required: [id, name, phone, interest, status, source, createdAt, message, consentAt, consentTextVersion]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: string, nullable: true }
+        interest: { $ref: "#/components/schemas/ContactInterest" }
+        status: { $ref: "#/components/schemas/ContactMessageStatus" }
+        source: { type: string }
+        createdAt: { type: string, format: date-time }
+        message: { type: string }
+        notes: { type: string, nullable: true }
+        consentAt: { type: string, format: date-time }
+        consentTextVersion: { type: string }
+        handledByName: { type: string, nullable: true }
+        handledAt: { type: string, format: date-time, nullable: true }
+
+    ContactMessageList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/ContactMessage" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    ContactMessageUpdate:
+      type: object
+      required: [status]
+      properties:
+        status: { $ref: "#/components/schemas/ContactMessageStatus" }
+        notes: { type: string, nullable: true, maxLength: 2000, description: "Omitida mantém; vazia apaga." }
+
+    UserSummary:
+      type: object
+      required: [id, name, email, status, twoFactorEnabled, createdAt, roles]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        status: { $ref: "#/components/schemas/UserStatus" }
+        twoFactorEnabled: { type: boolean }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        roles: { type: array, items: { $ref: "#/components/schemas/RoleRef" } }
+
+    UserDetail:
+      type: object
+      required: [id, name, email, status, twoFactorEnabled, createdAt, roles, twoFactorRequired, activeSessions]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        status: { $ref: "#/components/schemas/UserStatus" }
+        twoFactorEnabled: { type: boolean }
+        lastLoginAt: { type: string, format: date-time, nullable: true }
+        createdAt: { type: string, format: date-time }
+        roles: { type: array, items: { $ref: "#/components/schemas/RoleRef" } }
+        twoFactorRequired: { type: boolean }
+        activeSessions: { type: integer }
+        createdByName: { type: string, nullable: true }
+
+    UserList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/UserSummary" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    UserInput:
+      type: object
+      required: [name, email, roleIds]
+      properties:
+        name: { type: string, maxLength: 80 }
+        email: { type: string, maxLength: 254 }
+        roleIds: { type: array, items: { type: string, format: uuid } }
+
+    UserUpdateInput:
+      type: object
+      required: [name, email, roleIds, active]
+      properties:
+        name: { type: string, maxLength: 80 }
+        email: { type: string, maxLength: 254 }
+        roleIds: { type: array, items: { type: string, format: uuid } }
+        active: { type: boolean, description: "Falso desativa a conta." }
+
+    Permission:
+      type: object
+      required: [id, slug, label, module, description, superAdminOnly]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        label: { type: string }
+        module: { type: string }
+        description: { type: string }
+        superAdminOnly: { type: boolean }
+
+    PermissionDetail:
+      type: object
+      required: [id, slug, label, module, description, superAdminOnly, roles]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        label: { type: string }
+        module: { type: string }
+        description: { type: string }
+        superAdminOnly: { type: boolean }
+        roles: { type: array, items: { $ref: "#/components/schemas/RoleRef" } }
+
+    PermissionList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Permission" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    RoleSummary:
+      type: object
+      required: [id, label, slug, status, description, isSystem, require2fa, userCount, permissionCount]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        slug: { type: string }
+        status: { $ref: "#/components/schemas/RoleStatus" }
+        description: { type: string }
+        isSystem: { type: boolean }
+        require2fa: { type: boolean }
+        userCount: { type: integer, format: int64 }
+        permissionCount: { type: integer, format: int64 }
+
+    RoleDetail:
+      type: object
+      required: [id, label, slug, status, description, isSystem, require2fa, userCount, permissions]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        slug: { type: string }
+        status: { $ref: "#/components/schemas/RoleStatus" }
+        description: { type: string }
+        isSystem: { type: boolean }
+        require2fa: { type: boolean }
+        userCount: { type: integer, format: int64 }
+        permissions: { type: array, items: { $ref: "#/components/schemas/Permission" } }
+
+    RoleList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/RoleSummary" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    RoleInput:
+      type: object
+      required: [label, status, require2fa, permissionIds]
+      properties:
+        label: { type: string, maxLength: 60 }
+        slug: { type: string, maxLength: 60, description: "Vazio: gerado do label." }
+        description: { type: string, maxLength: 300 }
+        status: { $ref: "#/components/schemas/RoleStatus" }
+        require2fa: { type: boolean }
+        permissionIds: { type: array, items: { type: string, format: uuid } }
+
+    RecordStatus:
+      type: string
+      enum: [active, inactive]
+      x-enum-varnames: [RecordActive, RecordInactive]
+
+    ProductStatus:
+      type: string
+      enum: [draft, active, inactive]
+      x-enum-varnames: [ProductDraft, ProductActive, ProductInactive]
+
+    ProductKind:
+      type: string
+      enum: [kit, avulso]
+      x-enum-varnames: [ProductKit, ProductAvulso]
+
+    AttributeType:
+      type: string
+      enum: [select, text, number]
+      x-enum-varnames: [AttributeSelect, AttributeText, AttributeNumber]
+
+    PublicProduct:
+      type: object
+      required: [id, slug, name, kind, summary, includes, priceCents, imageUrl, imageAlt, madeToOrder, available]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        kind: { $ref: "#/components/schemas/ProductKind" }
+        summary: { type: string }
+        includes: { type: array, items: { type: string } }
+        priceCents: { type: integer, format: int64, nullable: true }
+        imageUrl: { type: string, nullable: true }
+        imageAlt: { type: string }
+        madeToOrder: { type: boolean }
+        available: { type: boolean }
+
+    PublicProductList:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/PublicProduct" } }
+
+    AttributeSummary:
+      type: object
+      required: [id, name, slug, inputType, isVariant, status, position, optionCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        inputType: { $ref: "#/components/schemas/AttributeType" }
+        isVariant: { type: boolean }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+        position: { type: integer }
+        optionCount: { type: integer, format: int64 }
+
+    AttributeOption:
+      type: object
+      required: [id, label, slug, status, inUse]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        slug: { type: string }
+        colorHex: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+        inUse: { type: boolean }
+
+    AttributeDetail:
+      type: object
+      required: [id, name, slug, inputType, isVariant, status, position, options, inUse]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        inputType: { $ref: "#/components/schemas/AttributeType" }
+        isVariant: { type: boolean }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+        position: { type: integer }
+        options: { type: array, items: { $ref: "#/components/schemas/AttributeOption" } }
+        inUse: { type: boolean }
+
+    AttributeList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AttributeSummary" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    AttributeOptionInput:
+      type: object
+      required: [label, status]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string, maxLength: 60 }
+        colorHex: { type: string, maxLength: 7, nullable: true, description: "#rrggbb" }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+
+    AttributeInput:
+      type: object
+      required: [name, inputType, isVariant, status, position, options]
+      properties:
+        name: { type: string, maxLength: 60 }
+        slug: { type: string, maxLength: 60, description: "Vazio: gerado do nome (na edição, mantém o atual)." }
+        inputType: { $ref: "#/components/schemas/AttributeType" }
+        isVariant: { type: boolean }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+        position: { type: integer, minimum: 0, maximum: 10000 }
+        options: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/AttributeOptionInput" }, description: "Na ordem de exibição. Opção ausente é excluída (409 se em uso)." }
+
+    ProductAttributes:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AttributeDetail" } }
+
+    ProductSummary:
+      type: object
+      required: [id, name, slug, kind, status, published, madeToOrder, trackStock, priceCents, stockQuantity, variantCount, lowStock, imageAlt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        kind: { $ref: "#/components/schemas/ProductKind" }
+        status: { $ref: "#/components/schemas/ProductStatus" }
+        published: { type: boolean }
+        madeToOrder: { type: boolean }
+        trackStock: { type: boolean }
+        priceCents: { type: integer, format: int64, nullable: true, description: "Menor preço entre as variações ativas." }
+        stockQuantity: { type: integer, format: int64 }
+        variantCount: { type: integer, format: int64 }
+        lowStock: { type: boolean }
+        imageUrl: { type: string, nullable: true }
+        imageAlt: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    ProductList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/ProductSummary" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    ProductAttributeValue:
+      type: object
+      required: [attributeId, attributeName, display]
+      properties:
+        attributeId: { type: string, format: uuid }
+        attributeName: { type: string }
+        optionId: { type: string, format: uuid, nullable: true }
+        value: { type: string, nullable: true }
+        display: { type: string }
+
+    ProductVariant:
+      type: object
+      required: [id, name, sku, minStock, stockQuantity, status, isDefault, optionIds]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, description: "Ex.: Rosa / 15 cm. Vazio na variação padrão." }
+        sku: { type: string }
+        priceCents: { type: integer, format: int64, nullable: true, description: "Sobrescreve o preço do produto." }
+        minStock: { type: integer }
+        stockQuantity: { type: integer }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+        isDefault: { type: boolean }
+        optionIds: { type: array, items: { type: string, format: uuid } }
+
+    ProductImage:
+      type: object
+      required: [id, url, alt, width, height]
+      properties:
+        id: { type: string, format: uuid }
+        url: { type: string }
+        alt: { type: string }
+        width: { type: integer }
+        height: { type: integer }
+
+    ProductDetail:
+      type: object
+      required: [id, name, slug, kind, status, published, madeToOrder, trackStock, priceCents, summary, description, includes, position, attributeValues, variants, images, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        kind: { $ref: "#/components/schemas/ProductKind" }
+        status: { $ref: "#/components/schemas/ProductStatus" }
+        published: { type: boolean }
+        madeToOrder: { type: boolean }
+        trackStock: { type: boolean }
+        priceCents: { type: integer, format: int64, nullable: true, description: "Menor preço entre as variações ativas." }
+        basePriceCents: { type: integer, format: int64, nullable: true }
+        summary: { type: string }
+        description: { type: string }
+        includes: { type: array, items: { type: string } }
+        position: { type: integer }
+        attributeValues: { type: array, items: { $ref: "#/components/schemas/ProductAttributeValue" } }
+        variants: { type: array, items: { $ref: "#/components/schemas/ProductVariant" } }
+        images: { type: array, items: { $ref: "#/components/schemas/ProductImage" } }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time, nullable: true }
+
+    ProductAttributeValueInput:
+      type: object
+      required: [attributeId]
+      properties:
+        attributeId: { type: string, format: uuid }
+        optionId: { type: string, format: uuid, nullable: true }
+        value: { type: string, maxLength: 120, nullable: true }
+
+    ProductVariantInput:
+      type: object
+      required: [optionIds, minStock, status]
+      properties:
+        optionIds: { type: array, maxItems: 5, items: { type: string, format: uuid } }
+        sku: { type: string, maxLength: 80, description: "Vazio: gerado (na edição, mantém o atual)." }
+        priceCents: { type: integer, format: int64, minimum: 1, maximum: 100000000, nullable: true }
+        minStock: { type: integer, minimum: 0, maximum: 1000000 }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+
+    ProductInput:
+      type: object
+      required: [name, kind, summary, includes, madeToOrder, trackStock, status, position, attributeValues, variants]
+      properties:
+        name: { type: string, maxLength: 120 }
+        slug: { type: string, maxLength: 60, description: "Vazio: gerado do nome (na edição, mantém o atual)." }
+        kind: { $ref: "#/components/schemas/ProductKind" }
+        summary: { type: string, maxLength: 300 }
+        description: { type: string, maxLength: 5000 }
+        includes: { type: array, maxItems: 20, items: { type: string, maxLength: 120 } }
+        priceCents: { type: integer, format: int64, minimum: 1, maximum: 100000000, nullable: true }
+        madeToOrder: { type: boolean }
+        trackStock: { type: boolean }
+        status: { $ref: "#/components/schemas/ProductStatus" }
+        position: { type: integer, minimum: 0, maximum: 10000 }
+        attributeValues: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/ProductAttributeValueInput" } }
+        variants: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/ProductVariantInput" }, description: "Sem atributo de variação: um item com optionIds vazio (ou lista vazia)." }
+
+    ProductPublication:
+      type: object
+      required: [published]
+      properties:
+        published: { type: boolean }
+
+    ImageUpload:
+      type: object
+      required: [alt, file]
+      properties:
+        alt: { type: string }
+        file: { type: string, format: binary }
+
+    ImageOrderItem:
+      type: object
+      required: [id, alt]
+      properties:
+        id: { type: string, format: uuid }
+        alt: { type: string, maxLength: 200 }
+
+    ImageOrder:
+      type: object
+      required: [images]
+      properties:
+        images: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/ImageOrderItem" }, description: "Todas as fotos do produto, na nova ordem. A primeira é a capa." }
+
+    AuditLog:
+      type: object
+      required: [id, createdAt, action, entityType]
+      properties:
+        id: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        action: { type: string }
+        entityType: { type: string }
+        entityId: { type: string, format: uuid, nullable: true }
+        actorId: { type: string, format: uuid, nullable: true }
+        actorName: { type: string, nullable: true }
+
+    AuditLogDetail:
+      type: object
+      required: [id, createdAt, action, entityType]
+      properties:
+        id: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        action: { type: string }
+        entityType: { type: string }
+        entityId: { type: string, format: uuid, nullable: true }
+        actorId: { type: string, format: uuid, nullable: true }
+        actorName: { type: string, nullable: true }
+        changes: { type: object, nullable: true, additionalProperties: true }
+        ip: { type: string, nullable: true }
+        userAgent: { type: string, nullable: true }
+        requestId: { type: string, nullable: true }
+
+    AuditLogList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/AuditLog" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
     FieldError:
       type: object
       required: [field, code, message]
@@ -881,6 +3255,340 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FieldError"
+
+    DocumentType:
+      type: string
+      enum: [cpf, cnpj]
+      x-enum-varnames: [DocumentCPF, DocumentCNPJ]
+
+    SupplierSummary:
+      type: object
+      required: [id, legalName, tradeName, documentType, document, contactName, phone, city, state, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        legalName: { type: string }
+        tradeName: { type: string }
+        documentType: { allOf: [{ $ref: "#/components/schemas/DocumentType" }], nullable: true }
+        document: { type: string, description: "Sem máscara; vazio quando não informado." }
+        contactName: { type: string }
+        phone: { type: string }
+        city: { type: string }
+        state: { type: string }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+        createdAt: { type: string, format: date-time }
+
+    SupplierList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/SupplierSummary" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    SupplierDetail:
+      type: object
+      required: [id, documentType, status, createdAt, updatedAt, legalName, tradeName, document, contactName, phone, email, zip, street, number, complement, district, city, state, notes]
+      properties:
+        id: { type: string, format: uuid }
+        documentType: { allOf: [{ $ref: "#/components/schemas/DocumentType" }], nullable: true }
+        legalName: { type: string }
+        tradeName: { type: string }
+        document: { type: string }
+        contactName: { type: string }
+        phone: { type: string }
+        email: { type: string }
+        zip: { type: string }
+        street: { type: string }
+        number: { type: string }
+        complement: { type: string }
+        district: { type: string }
+        city: { type: string }
+        state: { type: string }
+        notes: { type: string }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    SupplierInput:
+      type: object
+      required: [status, legalName, tradeName, document, contactName, phone, email, zip, street, number, complement, district, city, state, notes]
+      properties:
+        legalName: { type: string, maxLength: 150 }
+        tradeName: { type: string, maxLength: 150 }
+        document: { type: string, maxLength: 20 }
+        contactName: { type: string, maxLength: 100 }
+        phone: { type: string, maxLength: 30 }
+        email: { type: string, maxLength: 254 }
+        zip: { type: string, maxLength: 10 }
+        street: { type: string, maxLength: 150 }
+        number: { type: string, maxLength: 20 }
+        complement: { type: string, maxLength: 100 }
+        district: { type: string, maxLength: 100 }
+        city: { type: string, maxLength: 100 }
+        state: { type: string, maxLength: 2 }
+        notes: { type: string, maxLength: 2000 }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+
+    MovementType:
+      type: string
+      enum: [in, out, adjustment]
+      x-enum-varnames: [MovementIn, MovementOut, MovementAdjustment]
+
+    MovementReason:
+      type: string
+      enum: [purchase, production, return, sale, gift, loss, internal_use, inventory_count]
+      x-enum-varnames: [ReasonPurchase, ReasonProduction, ReasonReturn, ReasonSale, ReasonGift, ReasonLoss, ReasonInternalUse, ReasonInventoryCount]
+
+    MovementStatus:
+      type: string
+      enum: [posted, reversed]
+      x-enum-varnames: [MovementPosted, MovementReversed]
+
+    StockItem:
+      type: object
+      required: [variantId, productId, productName, variantName, sku, quantity, minStock, avgCostCents, valueCents, belowMin, status]
+      properties:
+        variantId: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        variantName: { type: string, description: "Vazio na variação padrão." }
+        sku: { type: string }
+        quantity: { type: integer }
+        minStock: { type: integer }
+        avgCostCents: { type: integer, format: int64, nullable: true }
+        valueCents: { type: integer, format: int64 }
+        belowMin: { type: boolean }
+        status: { $ref: "#/components/schemas/RecordStatus" }
+
+    StockList:
+      type: object
+      required: [data, meta, totalValueCents]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/StockItem" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+        totalValueCents: { type: integer, format: int64, description: "Soma do que está filtrado." }
+
+    StockStatementEntry:
+      type: object
+      required: [movementId, number, type, reason, occurredAt, delta, balanceAfter, isReversal, reversed]
+      properties:
+        movementId: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        type: { $ref: "#/components/schemas/MovementType" }
+        reason: { $ref: "#/components/schemas/MovementReason" }
+        occurredAt: { type: string, format: date-time }
+        delta: { type: integer }
+        balanceAfter: { type: integer }
+        isReversal: { type: boolean }
+        reversed: { type: boolean }
+
+    StockStatement:
+      type: object
+      required: [item, data, meta]
+      properties:
+        item: { $ref: "#/components/schemas/StockItem" }
+        data: { type: array, items: { $ref: "#/components/schemas/StockStatementEntry" }, description: "Do registro mais novo ao mais antigo." }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    MovementSummary:
+      type: object
+      required: [id, number, type, reason, status, occurredAt, supplierName, itemCount, totalQuantity, createdByName, reversesNumber]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        type: { $ref: "#/components/schemas/MovementType" }
+        reason: { $ref: "#/components/schemas/MovementReason" }
+        status: { $ref: "#/components/schemas/MovementStatus" }
+        occurredAt: { type: string, format: date-time }
+        supplierName: { type: string }
+        itemCount: { type: integer, format: int64 }
+        totalQuantity: { type: integer, format: int64, description: "Soma das quantidades, sem sinal." }
+        createdByName: { type: string }
+        reversesNumber: { type: integer, format: int64, nullable: true, description: "Preenchido quando é um estorno." }
+
+    MovementList:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/MovementSummary" } }
+        meta: { $ref: "#/components/schemas/PageMeta" }
+
+    MovementItem:
+      type: object
+      required: [variantId, productId, productName, variantName, sku, quantity, delta, unitCostCents, balanceAfter]
+      properties:
+        variantId: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        variantName: { type: string }
+        sku: { type: string }
+        quantity: { type: integer }
+        delta: { type: integer }
+        unitCostCents: { type: integer, format: int64, nullable: true }
+        balanceAfter: { type: integer }
+
+    MovementRef:
+      type: object
+      required: [id, number]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+
+    MovementDetail:
+      type: object
+      required: [id, number, type, reason, status, occurredAt, createdAt, supplierId, supplierName, documentNumber, notes, createdByName, reverses, reversedBy, items]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        type: { $ref: "#/components/schemas/MovementType" }
+        reason: { $ref: "#/components/schemas/MovementReason" }
+        status: { $ref: "#/components/schemas/MovementStatus" }
+        occurredAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        supplierId: { type: string, format: uuid, nullable: true }
+        supplierName: { type: string }
+        documentNumber: { type: string }
+        notes: { type: string }
+        createdByName: { type: string }
+        reverses: { allOf: [{ $ref: "#/components/schemas/MovementRef" }], nullable: true }
+        reversedBy: { allOf: [{ $ref: "#/components/schemas/MovementRef" }], nullable: true }
+        items: { type: array, items: { $ref: "#/components/schemas/MovementItem" } }
+
+    MovementItemInput:
+      type: object
+      required: [variantId, quantity]
+      properties:
+        variantId: { type: string, format: uuid }
+        quantity: { type: integer, minimum: 0, maximum: 1000000, description: "No ajuste, é a quantidade contada." }
+        unitCostCents: { type: integer, format: int64, nullable: true, description: "Só em entrada." }
+
+    MovementInput:
+      type: object
+      required: [occurredOn, items]
+      properties:
+        reason: { $ref: "#/components/schemas/MovementReason" }
+        supplierId: { type: string, format: uuid, nullable: true }
+        documentNumber: { type: string, maxLength: 60 }
+        occurredOn: { type: string, format: date }
+        notes: { type: string, maxLength: 2000 }
+        items: { type: array, minItems: 1, maxItems: 200, items: { $ref: "#/components/schemas/MovementItemInput" } }
+
+    MovementNotesInput:
+      type: object
+      required: [notes]
+      properties:
+        notes: { type: string, maxLength: 2000 }
+
+    StockVariantOption:
+      type: object
+      required: [variantId, productId, productName, variantName, sku, quantity]
+      properties:
+        variantId: { type: string, format: uuid }
+        productId: { type: string, format: uuid }
+        productName: { type: string }
+        variantName: { type: string }
+        sku: { type: string }
+        quantity: { type: integer }
+
+    NamedOption:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+
+    MovementOptions:
+      type: object
+      required: [variants, suppliers]
+      properties:
+        variants: { type: array, items: { $ref: "#/components/schemas/StockVariantOption" } }
+        suppliers: { type: array, items: { $ref: "#/components/schemas/NamedOption" } }
+
+    Dashboard:
+      type: object
+      required: [days]
+      properties:
+        days: { type: integer }
+        messages: { $ref: "#/components/schemas/DashboardMessages" }
+        products: { $ref: "#/components/schemas/DashboardProducts" }
+        stock: { $ref: "#/components/schemas/DashboardStock" }
+        movements: { $ref: "#/components/schemas/DashboardMovements" }
+
+    DashboardMessages:
+      type: object
+      required: [newCount, latest]
+      properties:
+        newCount: { type: integer }
+        latest:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardMessage" }
+
+    DashboardProducts:
+      type: object
+      required: [publishedCount]
+      properties:
+        publishedCount: { type: integer }
+
+    DashboardStock:
+      type: object
+      required: [belowMinCount, totalValueCents, belowMin]
+      properties:
+        belowMinCount: { type: integer }
+        totalValueCents: { type: integer, format: int64 }
+        belowMin:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardLowStock" }
+
+    DashboardMovements:
+      type: object
+      required: [flow, latest]
+      properties:
+        flow:
+          type: array
+          description: "Um item por dia do período, do mais antigo para o mais novo. Sem ajustes nem estornos."
+          items: { $ref: "#/components/schemas/DashboardFlowDay" }
+        latest:
+          type: array
+          items: { $ref: "#/components/schemas/DashboardMovement" }
+
+    DashboardMessage:
+      type: object
+      required: [id, name, interest, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        interest: { $ref: "#/components/schemas/ContactInterest" }
+        status: { $ref: "#/components/schemas/ContactMessageStatus" }
+        createdAt: { type: string, format: date-time }
+
+    DashboardLowStock:
+      type: object
+      required: [variantId, productName, variantName, quantity, minStock]
+      properties:
+        variantId: { type: string, format: uuid }
+        productName: { type: string }
+        variantName: { type: string }
+        quantity: { type: integer }
+        minStock: { type: integer }
+
+    DashboardFlowDay:
+      type: object
+      required: [date, entered, left]
+      properties:
+        date: { type: string, format: date }
+        entered: { type: integer }
+        left: { type: integer }
+
+    DashboardMovement:
+      type: object
+      required: [id, number, type, reason, status, occurredAt, totalQuantity]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64 }
+        type: { $ref: "#/components/schemas/MovementType" }
+        reason: { $ref: "#/components/schemas/MovementReason" }
+        status: { $ref: "#/components/schemas/MovementStatus" }
+        occurredAt: { type: string, format: date-time }
+        totalQuantity: { type: integer }
 
   responses:
     BadRequest:

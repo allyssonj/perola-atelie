@@ -240,13 +240,18 @@ func TestLogin_rateLimitByEmailAndIP(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 
-	// Por e-mail: 8 a cada 10 minutos, mesmo de IPs diferentes.
+	// Por e-mail e IP: 8 a cada 10 minutos.
 	var last response
+	attacker := e.client()
 	for range 9 {
-		last = e.client().login("alvo@exemplo.com", "qualquer-senha-123")
+		last = attacker.login("alvo@exemplo.com", "qualquer-senha-123")
 	}
 	if last.Status != http.StatusTooManyRequests || last.Header.Get("Retry-After") == "" {
 		t.Errorf("limite por e-mail: %d (Retry-After=%q)", last.Status, last.Header.Get("Retry-After"))
+	}
+	// Quem insiste de um IP não tranca a conta para os outros.
+	if res := e.client().login("alvo@exemplo.com", "qualquer-senha-123"); res.Status != http.StatusUnauthorized {
+		t.Errorf("outro IP = %d", res.Status)
 	}
 
 	// Por IP: 20 a cada 10 minutos, mesmo trocando o e-mail.
@@ -699,8 +704,8 @@ func TestMiddleware_everySessionOperationRejectsMissingOrBadSession(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules := auth.RulesFromSpec(spec)
-	if err := auth.CheckRules(rules); err != nil {
+	rules, err := auth.RulesFromSpec(spec)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -711,7 +716,7 @@ func TestMiddleware_everySessionOperationRejectsMissingOrBadSession(t *testing.T
 		}
 		sessionOps++
 		method, path, _ := strings.Cut(pattern, " ")
-		path = strings.ReplaceAll(path, "{id}", "0197f0a8-0000-7000-8000-000000000000")
+		path = strings.NewReplacer("{id}", nobody, "{imageId}", nobody).Replace(path)
 
 		if res := c.do(method, path, nil); res.Status != http.StatusUnauthorized {
 			t.Errorf("%s sem sessão = %d", pattern, res.Status)
@@ -740,7 +745,11 @@ func TestMiddleware_onlySetupOperationsAcceptRestrictedSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowed := map[string]bool{}
-	for pattern, rule := range auth.RulesFromSpec(spec) {
+	rules, err := auth.RulesFromSpec(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for pattern, rule := range rules {
 		if rule.RequiresSession && rule.AllowRestricted {
 			allowed[pattern] = true
 		}
