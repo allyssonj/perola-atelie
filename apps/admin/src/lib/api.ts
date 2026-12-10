@@ -13,10 +13,13 @@ export async function getApi(options: { sessionToken?: string } = {}) {
   const sessionToken =
     options.sessionToken ?? (await nextSessionCookies()).getSession();
 
+  const requestHeaders = await headers();
+
   return createServerApi({
     baseUrl: env.API_URL,
     internalToken: env.API_INTERNAL_TOKEN,
-    clientIp: clientIpFrom(await headers()),
+    clientIp: clientIpFrom(requestHeaders),
+    userAgent: requestHeaders.get("user-agent") ?? undefined,
     sessionToken,
   });
 }
