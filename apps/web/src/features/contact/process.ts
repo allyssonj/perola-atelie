@@ -1,3 +1,4 @@
+import type { ApiConnection } from "@/lib/api";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { type DeliveryResult, deliverContactMessage } from "./deliver";
 import { HONEYPOT_FIELD } from "./honeypot";
@@ -7,10 +8,13 @@ import { readContactValues, validateContact } from "./validate";
 import { buildContactWhatsAppMessage } from "./whatsapp-message";
 
 type ProcessOptions = {
-  apiUrl?: string;
+  api?: ApiConnection;
+  /** IP do visitante, repassado à API. */
+  clientIp?: string;
   whatsappNumber: string;
   deliver?: (options: {
-    apiUrl?: string;
+    api?: ApiConnection;
+    clientIp?: string;
     input: ContactInput;
   }) => Promise<DeliveryResult>;
 };
@@ -21,7 +25,12 @@ type ProcessOptions = {
  */
 export async function processContactForm(
   formData: FormData,
-  { apiUrl, whatsappNumber, deliver = deliverContactMessage }: ProcessOptions,
+  {
+    api,
+    clientIp,
+    whatsappNumber,
+    deliver = deliverContactMessage,
+  }: ProcessOptions,
 ): Promise<ContactFormState> {
   const values = readContactValues(formData);
 
@@ -37,7 +46,7 @@ export async function processContactForm(
     return { status: "invalid", values, fieldErrors: validation.fieldErrors };
   }
 
-  const result = await deliver({ apiUrl, input: validation.data });
+  const result = await deliver({ api, clientIp, input: validation.data });
 
   if (result === "sent") {
     return { status: "success", name: validation.data.name };

@@ -7,7 +7,7 @@ compartilhados. O painel administrativo (`apps/admin`) vem nas próximas fases.
 perola-atelie/
 ├── apps/
 │   ├── web/        Next.js — landing page (este é o que está no ar)
-│   └── api/        Go — API (Fase 0: servidor, banco, cache, contrato OpenAPI)
+│   └── api/        Go — API (Fases 0–1: servidor, banco, cache, contrato OpenAPI, contato)
 ├── packages/
 │   ├── ui/         Tokens da marca (CSS) e componentes shadcn compartilhados
 │   └── api-client/ Tipos e cliente TypeScript gerados do OpenAPI
@@ -42,9 +42,10 @@ consultada a cada visita.
 | Cache e limites | Valkey 9 (compatível com o protocolo Redis) | `valkey/valkey:9-alpine` |
 
 O plano detalhado (stack, modelo de dados, autenticação, permissões e fases)
-está em [`plano-backend-admin.md`](./plano-backend-admin.md). A Fase 0 está
-pronta: servidor HTTP, `healthz`/`readyz`, `problem+json`, PostgreSQL com
-`goose` e `sqlc`, Valkey, `X-Internal-Token` e o pipeline OpenAPI → Go/TypeScript.
+está em [`plano-backend-admin.md`](./plano-backend-admin.md). As Fases 0 e 1 estão
+prontas: servidor HTTP, `healthz`/`readyz`, `problem+json`, PostgreSQL com
+`goose` e `sqlc`, Valkey, `X-Internal-Token`, o pipeline OpenAPI → Go/TypeScript e o formulário de contato
+(validação, limite de envios, fila River e e-mail de aviso).
 
 Responsabilidades previstas:
 

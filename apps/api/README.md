@@ -1,7 +1,8 @@
 # apps/api
 
 API da Pérola Ateliê em **Go**, com **PostgreSQL 19** (`postgres:19-alpine`) e
-**Valkey 9** (`valkey/valkey:9-alpine`). Fase 0 (fundação) pronta; as próximas
+**Valkey 9** (`valkey/valkey:9-alpine`). Fases 0 (fundação) e 1 (formulário de
+contato) prontas; as próximas
 fases estão em [`docs/plano-backend-admin.md`](../../docs/plano-backend-admin.md).
 
 O navegador nunca chama esta API: só os servidores dos apps Next, pela rede
@@ -26,6 +27,7 @@ Na primeira vez o `make dev` cria `apps/api/.env` a partir do
 | `GET /healthz` | não | O processo está de pé |
 | `GET /readyz` | não | PostgreSQL e Valkey respondem (503 se não, ou durante o desligamento) |
 | `GET /v1/status` | `X-Internal-Token` | Versão, ambiente e hora do banco |
+| `POST /v1/contact-messages` | `X-Internal-Token` | Recebe o formulário de contato (ver [`docs/api-contrato.md`](../../docs/api-contrato.md)) |
 
 O contrato completo é [`api/openapi.yaml`](./api/openapi.yaml): dele saem o
 servidor Go (`api/gen`) e o cliente TypeScript (`packages/api-client`). Para
@@ -44,6 +46,12 @@ em `StrictServerInterface`. Rota sem `security: []` exige o token por padrão.
 | `INTERNAL_TOKEN` | — (obrigatória) | Segredo dos apps Next, 32+ caracteres |
 | `DATABASE_URL` | — (obrigatória) | Conexão do PostgreSQL |
 | `VALKEY_URL` | — (obrigatória) | Conexão do Valkey |
+| `IP_HASH_SECRET` | — (obrigatória) | Chave do HMAC do IP do visitante (LGPD), 32+ caracteres; não troque depois |
+| `SMTP_HOST` / `SMTP_PORT` | — / `587` | Servidor de e-mail (em dev, o Mailpit: `127.0.0.1:1025`) |
+| `SMTP_TLS` | `starttls` | `none` (só fora de produção), `starttls` ou `tls` |
+| `SMTP_USER` / `SMTP_PASSWORD` | vazios | Autenticação SMTP (sempre as duas juntas) |
+| `MAIL_FROM` | — (obrigatória) | Remetente, ex.: `"Pérola Ateliê <site@perolaatelie.com.br>"` |
+| `CONTACT_NOTIFY_TO` | — (obrigatória) | Quem recebe o aviso de nova mensagem (vários, separados por vírgula) |
 
 Erros de configuração são listados todos juntos e a API não sobe.
 
@@ -64,7 +72,9 @@ api/                 openapi.yaml, configuração do oapi-codegen, código gerad
 db/                  migrations/ (goose), queries/ (sqlc), gen/ (sqlc), embed.go
 internal/
   platform/          config, database (pool, InTx, migrações), cache (Valkey),
-                     httpx (problem+json, request_id, IP real, token), testenv
+                     httpx (problem+json, request_id, IP real, token), ratelimit (Valkey),
+                     validate, mailer (SMTP), jobs (River), testenv
+  contact/           formulário de contato: validação, serviço, fila, e-mail, handler
   system/            healthz, readyz, v1/status
   server/            roteador, middlewares, ciclo de vida
 ```

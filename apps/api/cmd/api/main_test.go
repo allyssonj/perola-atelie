@@ -70,6 +70,10 @@ func TestServe_invalidConfig(t *testing.T) {
 	t.Setenv("INTERNAL_TOKEN", "")
 	t.Setenv("DATABASE_URL", "")
 	t.Setenv("VALKEY_URL", "")
+	t.Setenv("IP_HASH_SECRET", "dev-ip-hash-secret-0123456789abcdef0123")
+	t.Setenv("SMTP_HOST", "127.0.0.1")
+	t.Setenv("MAIL_FROM", "site@perolaatelie.com.br")
+	t.Setenv("CONTACT_NOTIFY_TO", "contato@perolaatelie.com.br")
 
 	code, _, stderr := runCmd(t, "serve")
 	if code != 1 || !strings.Contains(stderr, "INTERNAL_TOKEN") {

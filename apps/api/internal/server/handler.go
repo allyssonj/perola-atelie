@@ -2,16 +2,34 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 
 	apigen "github.com/allyssonj/perola-atelie/apps/api/api/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/contact"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/httpx"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/system"
 )
 
 // MaxBodyBytes é o limite padrão do corpo de uma requisição JSON.
 const MaxBodyBytes = 1 << 20
+
+// API junta os módulos que implementam as operações do OpenAPI. Cada módulo novo
+// entra aqui como campo embutido; o compilador garante que nenhuma operação do
+// contrato fique sem implementação.
+type API struct {
+	*system.Handler
+	Contacts *contact.Handler
+}
+
+// CreateContactMessage delega ao módulo de contato.
+func (a API) CreateContactMessage(ctx context.Context, req apigen.CreateContactMessageRequestObject) (apigen.CreateContactMessageResponseObject, error) {
+	return a.Contacts.CreateContactMessage(ctx, req)
+}
+
+var _ apigen.StrictServerInterface = API{}
 
 // HandlerOptions reúne o que o roteador precisa.
 type HandlerOptions struct {

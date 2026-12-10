@@ -17,6 +17,11 @@ const apiProduct = {
   available: true,
 };
 
+const api = {
+  baseUrl: "https://api.exemplo.com.br",
+  internalToken: "0123456789abcdef0123456789abcdef",
+};
+
 function jsonResponse(body: unknown, ok = true, status = 200) {
   return { ok, status, json: async () => body };
 }
@@ -37,14 +42,19 @@ describe("loadProducts", () => {
       .mockResolvedValue(jsonResponse({ data: [apiProduct] }));
 
     const products = await loadProducts({
-      apiUrl: "https://api.exemplo.com.br",
+      api,
       fallback: localCatalog,
       fetcher,
     });
 
     expect(fetcher).toHaveBeenCalledWith(
       `https://api.exemplo.com.br${PRODUCTS_ENDPOINT}`,
-      expect.objectContaining({ headers: { Accept: "application/json" } }),
+      expect.objectContaining({
+        headers: {
+          Accept: "application/json",
+          "X-Internal-Token": api.internalToken,
+        },
+      }),
     );
     expect(products).toEqual([apiProduct]);
   });
@@ -64,7 +74,7 @@ describe("loadProducts", () => {
       .mockResolvedValue(jsonResponse({ data: [minimal] }));
 
     const [product] = await loadProducts({
-      apiUrl: "https://api.exemplo.com.br",
+      api,
       fallback: [],
       fetcher,
     });
@@ -90,7 +100,7 @@ describe("loadProducts", () => {
     );
 
     const products = await loadProducts({
-      apiUrl: "https://api.exemplo.com.br",
+      api,
       fallback: [],
       fetcher,
     });
@@ -121,7 +131,7 @@ describe("loadProducts", () => {
     const onError = vi.fn();
 
     const products = await loadProducts({
-      apiUrl: "https://api.exemplo.com.br",
+      api,
       fallback: localCatalog,
       fetcher: vi.fn().mockImplementation(respond),
       onError,
@@ -133,7 +143,7 @@ describe("loadProducts", () => {
 
   it("cai para o catálogo local quando a API devolve lista vazia", async () => {
     const products = await loadProducts({
-      apiUrl: "https://api.exemplo.com.br",
+      api,
       fallback: localCatalog,
       fetcher: vi.fn().mockResolvedValue(jsonResponse({ data: [] })),
     });

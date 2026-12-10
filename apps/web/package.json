@@ -12,9 +12,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:integration": "next build && playwright test -c playwright.integration.config.ts",
     "check": "pnpm lint && pnpm typecheck && pnpm test"
   },
   "dependencies": {
+    "@perola-atelie/api-client": "workspace:*",
     "@perola-atelie/ui": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "lucide-react": "^1.89.0",

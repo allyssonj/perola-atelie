@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +28,21 @@ func freeAddr(t *testing.T) string {
 	addr := l.Addr().String()
 	_ = l.Close()
 	return addr
+}
+
+// requiredVars devolve as variáveis obrigatórias além das de infraestrutura.
+func requiredVars(t *testing.T, mail testenv.MailpitInfo) map[string]string {
+	t.Helper()
+
+	return map[string]string{
+		"INTERNAL_TOKEN":    token,
+		"IP_HASH_SECRET":    "dev-ip-hash-secret-0123456789abcdef0123",
+		"SMTP_HOST":         mail.Host,
+		"SMTP_PORT":         strconv.Itoa(mail.SMTPPort),
+		"SMTP_TLS":          "none",
+		"MAIL_FROM":         "Pérola Ateliê <site@perolaatelie.com.br>",
+		"CONTACT_NOTIFY_TO": "contato@perolaatelie.com.br",
+	}
 }
 
 func get(t *testing.T, url string, headers map[string]string) (int, []byte) {
@@ -50,14 +67,14 @@ func get(t *testing.T, url string, headers map[string]string) (int, []byte) {
 // Sobe a API de verdade (PostgreSQL e Valkey reais), confere as rotas e o
 // desligamento gracioso.
 func TestRun_endToEnd(t *testing.T) {
-	cfg, err := config.LoadFrom(map[string]string{
-		"APP_ENV":          "test",
-		"HTTP_ADDR":        freeAddr(t),
-		"INTERNAL_TOKEN":   token,
-		"DATABASE_URL":     testenv.Postgres(t),
-		"VALKEY_URL":       testenv.Valkey(t),
-		"SHUTDOWN_TIMEOUT": "5s",
-	})
+	mail := testenv.Mailpit(t)
+	vars := requiredVars(t, mail)
+	vars["APP_ENV"] = "test"
+	vars["HTTP_ADDR"] = freeAddr(t)
+	vars["DATABASE_URL"] = testenv.Postgres(t)
+	vars["VALKEY_URL"] = testenv.Valkey(t)
+	vars["SHUTDOWN_TIMEOUT"] = "5s"
+	cfg, err := config.LoadFrom(vars)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,6 +133,8 @@ func TestRun_endToEnd(t *testing.T) {
 		t.Errorf("status = %+v", status)
 	}
 
+	checkContactFlow(t, base, mail)
+
 	// Desligamento gracioso.
 	stop()
 	select {
@@ -132,15 +151,73 @@ func TestRun_endToEnd(t *testing.T) {
 	}
 }
 
+// Fluxo completo: POST → banco → fila → e-mail no Mailpit.
+func checkContactFlow(t *testing.T, base string, mail testenv.MailpitInfo) {
+	t.Helper()
+
+	post := func(headers map[string]string, body string) (int, []byte) {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, base+"/v1/contact-messages", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		out, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, out
+	}
+	const valid = `{"name":"Maria Silva","phone":"(93) 99999-0000","interest":"kit","message":"Quero 4 kits para presente.","consent":true,"consentTextVersion":"2026-12-10"}`
+
+	if code, _ := post(nil, valid); code != http.StatusUnauthorized {
+		t.Errorf("POST sem token = %d", code)
+	}
+	auth := map[string]string{"X-Internal-Token": token, "X-Forwarded-For": "198.51.100.77"}
+
+	code, body := post(auth, `{"name":"M","phone":"1","interest":"kit","message":"x","consent":false,"consentTextVersion":"v1"}`)
+	if code != http.StatusUnprocessableEntity {
+		t.Errorf("POST inválido = %d %s", code, body)
+	}
+
+	code, body = post(auth, valid)
+	if code != http.StatusCreated {
+		t.Fatalf("POST válido = %d %s", code, body)
+	}
+	var created apigen.ContactMessageCreated
+	if err := json.Unmarshal(body, &created); err != nil || created.Id.String() == "" {
+		t.Errorf("resposta = %s (%v)", body, err)
+	}
+
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		resp, err := http.Get(mail.APIURL + "/api/v1/messages")
+		if err == nil {
+			data, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if strings.Contains(string(data), "Maria") {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("o e-mail de aviso não chegou ao Mailpit")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+}
+
 func TestRun_failsFastWithoutDependencies(t *testing.T) {
 	t.Parallel()
 
-	cfg, err := config.LoadFrom(map[string]string{
-		"HTTP_ADDR":      freeAddr(t),
-		"INTERNAL_TOKEN": token,
-		"DATABASE_URL":   "postgres://perola:perola@127.0.0.1:1/perola?connect_timeout=1",
-		"VALKEY_URL":     "valkey://127.0.0.1:1",
-	})
+	vars := requiredVars(t, testenv.MailpitInfo{Host: "127.0.0.1", SMTPPort: 1})
+	vars["HTTP_ADDR"] = freeAddr(t)
+	vars["DATABASE_URL"] = "postgres://perola:perola@127.0.0.1:1/perola?connect_timeout=1"
+	vars["VALKEY_URL"] = "valkey://127.0.0.1:1"
+	cfg, err := config.LoadFrom(vars)
 	if err != nil {
 		t.Fatal(err)
 	}

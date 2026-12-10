@@ -1,0 +1,75 @@
+name: Integração site + API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "compose.yaml"
+      - "scripts/e2e-api.sh"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/integration.yml"
+  pull_request:
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "compose.yaml"
+      - "scripts/e2e-api.sh"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/integration.yml"
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Instalar o Chromium do Playwright
+        run: pnpm --filter @perola-atelie/web exec playwright install --with-deps chromium
+
+      - name: Subir PostgreSQL, Valkey e Mailpit
+        run: docker compose up -d --wait
+
+      # O script compila a API, migra o banco, sobe a API e roda o Playwright
+      # contra o site real (e contra um site com a API fora do ar).
+      - name: Site <-> API real
+        run: ./scripts/e2e-api.sh --trace off
+        env:
+          CI: "true"
+          # Mesmos valores do apps/api/.env.example, só para o CI.
+          APP_ENV: development
+          INTERNAL_TOKEN: dev-0123456789abcdef0123456789abcdef
+          IP_HASH_SECRET: dev-ip-hash-0123456789abcdef0123456789abcdef
+          DATABASE_URL: postgres://perola:perola@localhost:5432/perola?sslmode=disable
+          VALKEY_URL: valkey://localhost:6379
+          SMTP_HOST: 127.0.0.1
+          SMTP_PORT: "1025"
+          SMTP_TLS: none
+          MAIL_FROM: Pérola Ateliê <site@perolaatelie.com.br>
+          CONTACT_NOTIFY_TO: contato@perolaatelie.com.br
+
+      - name: Derrubar os serviços
+        if: always()
+        run: docker compose down

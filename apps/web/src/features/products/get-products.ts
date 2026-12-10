@@ -1,5 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { env } from "@/config/env";
+import { apiConnectionFrom } from "@/lib/api";
 import { localCatalog } from "./catalog";
 import { loadProducts } from "./load-products";
 import type { Product } from "./schema";
@@ -16,5 +17,5 @@ export async function getProducts(): Promise<Product[]> {
   cacheLife("hours");
   cacheTag(PRODUCTS_CACHE_TAG);
 
-  return loadProducts({ apiUrl: env.API_URL, fallback: localCatalog });
+  return loadProducts({ api: apiConnectionFrom(env), fallback: localCatalog });
 }

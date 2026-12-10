@@ -9,10 +9,16 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/riverqueue/river"
+
 	dbgen "github.com/allyssonj/perola-atelie/apps/api/db/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/contact"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/cache"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/config"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/database"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/jobs"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/mailer"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/ratelimit"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/system"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/version"
 )
@@ -33,6 +39,25 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	defer valkey.Close()
 
+	smtp, err := mailer.NewSMTP(mailer.SMTPOptionsFrom(cfg))
+	if err != nil {
+		return err
+	}
+
+	// Tarefas em segundo plano (e-mails): os workers precisam existir antes do cliente.
+	store := contact.NewStore(pool)
+	workers := river.NewWorkers()
+	river.AddWorker(workers, &contact.NotifyWorker{
+		Store:    store,
+		Mailer:   smtp,
+		To:       cfg.ContactNotifyTo,
+		Location: cfg.Location(),
+	})
+	queue, err := jobs.New(pool, workers, logger, jobs.Options{})
+	if err != nil {
+		return err
+	}
+
 	sys := system.New(system.Options{
 		Environment: cfg.Env,
 		Version:     version.Version,
@@ -41,14 +66,30 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		Clock:       dbgen.New(pool),
 		Logger:      logger,
 	})
+	contactService := contact.NewService(contact.ServiceOptions{
+		Pool:      pool,
+		Store:     store,
+		Limiter:   ratelimit.New(valkey, "perola:rl"),
+		Jobs:      queue,
+		IPHashKey: []byte(cfg.IPHashSecret),
+		Logger:    logger,
+	})
 
 	handler, err := NewHandler(HandlerOptions{
 		Logger:        logger,
 		InternalToken: cfg.InternalToken,
-		API:           sys,
+		API: API{
+			Handler:  sys,
+			Contacts: contact.NewHandler(contactService, logger),
+		},
 	})
 	if err != nil {
 		return err
+	}
+
+	// A fila não deve parar junto com o sinal: ela termina o que está rodando no desligamento.
+	if err := queue.Start(context.WithoutCancel(ctx)); err != nil {
+		return fmt.Errorf("server: iniciar fila: %w", err)
 	}
 
 	srv := &http.Server{
@@ -90,7 +131,13 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		_ = srv.Close()
+		_ = queue.StopAndCancel(shutdownCtx)
 		return fmt.Errorf("server: desligar: %w", err)
+	}
+	// Com o HTTP fechado ninguém mais enfileira; espera as tarefas em andamento.
+	if err := queue.Stop(shutdownCtx); err != nil {
+		logger.WarnContext(ctx, "fila não parou a tempo", "error", err)
+		_ = queue.StopAndCancel(shutdownCtx)
 	}
 	if err := <-serveErr; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("server: %w", err)

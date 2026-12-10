@@ -850,15 +850,42 @@ Como ficou (e o que difere do plano original):
   migrado uma vez, clonado por teste) e `valkey/valkey:9-alpine`. `go test
   -short` pula esses testes.
 
-### Fase 1 — Formulário de contato (P)
+### Fase 1 — Formulário de contato (P) ✅
 
-- [ ] Migração de `contact_messages`
-- [ ] `POST /v1/contact-messages` com validação, rate limit e consentimento
-- [ ] Fila (`river`) e e-mail de aviso ao ateliê (Mailpit em desenvolvimento)
-- [ ] Landing envia `X-Internal-Token`; teste ponta a ponta com a API real
+- [x] Migração de `contact_messages`
+- [x] `POST /v1/contact-messages` com validação, rate limit e consentimento
+- [x] Fila (`river`) e e-mail de aviso ao ateliê (Mailpit em desenvolvimento)
+- [x] Landing envia `X-Internal-Token`; teste ponta a ponta com a API real
 
 Pronto quando: enviar o formulário da landing grava a mensagem no banco, e
-derrubar a API faz o site oferecer o WhatsApp como hoje.
+derrubar a API faz o site oferecer o WhatsApp como hoje. **Feito**: a
+integração (`make e2e-api`) cobre os dois caminhos e o limite de envios.
+
+**Como ficou / desvios do plano**
+
+- **River dentro do goose**: o SQL das migrações do River (001–008, linha
+  `main`, v0.51.2) está em `00002_river.sql`, gerado com `river migrate-get`.
+  Assim há uma só ferramenta de migração e o `sqlc` enxerga as tabelas. Ao
+  atualizar o River, gere uma migração nova com as versões que faltam.
+- **Mesma transação**: `contact_messages` e o job `contact.notify` são gravados
+  juntos (`InsertTx`). Sem aviso enfileirado não existe mensagem "órfã".
+- **E-mail pelo menos uma vez**: até 12 tentativas com recuo; `notified_at`
+  evita reenvio se o job reexecutar depois de um sucesso já marcado.
+- **Rate limit com fail-open**: Valkey fora do ar não derruba o formulário.
+  Regras: 5/10 min e 20/24 h por IP (`internal/contact/service.go`).
+- **IP só como hash**: HMAC-SHA256 com `IP_HASH_SECRET` (nova variável, 32+
+  caracteres, prefixo `dev-` recusado em produção). **Não troque a chave** em
+  produção sem necessidade: os hashes antigos deixam de bater.
+- **Versão do consentimento**: o front envia `consentTextVersion`
+  (`apps/web/src/features/contact/consent.ts`). Mudou o texto da caixa de aceite
+  ou a política de privacidade? Atualize a constante.
+- **Novas variáveis da API**: `IP_HASH_SECRET`, `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS` (`none` só fora de produção),
+  `MAIL_FROM`, `CONTACT_NOTIFY_TO`. Do web: `API_INTERNAL_TOKEN` (obrigatória
+  quando `API_URL` existe). O site falha ao iniciar se faltar.
+- **Pendente antes de ir ao ar**: revisar o texto da política de privacidade
+  (finalidade, prazo de retenção e o hash de IP) e definir o prazo de
+  anonimização das mensagens (campo `anonymized_at` já existe; a rotina é da Fase 8).
 
 ### Fase 2 — Autenticação (G)
 

@@ -21,3 +21,4 @@ coverage/
 /apps/api/bin/
 *.test
 *.out
+.api-e2e.bin

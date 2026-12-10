@@ -22,6 +22,10 @@ function form(overrides: Record<string, string | null> = {}): FormData {
 }
 
 const options = { whatsappNumber: "5593991234567" };
+const api = {
+  baseUrl: "https://api.exemplo.com.br",
+  internalToken: "0123456789abcdef0123456789abcdef",
+};
 
 describe("processContactForm", () => {
   it("confirma o envio quando a API aceita", async () => {
@@ -29,13 +33,15 @@ describe("processContactForm", () => {
 
     const state = await processContactForm(form(), {
       ...options,
-      apiUrl: "https://api.exemplo.com.br",
+      api,
+      clientIp: "203.0.113.9",
       deliver,
     });
 
     expect(state).toEqual({ status: "success", name: "Maria Silva" });
     expect(deliver).toHaveBeenCalledWith({
-      apiUrl: "https://api.exemplo.com.br",
+      api,
+      clientIp: "203.0.113.9",
       input: expect.objectContaining({
         name: "Maria Silva",
         interest: "kit",
@@ -66,7 +72,7 @@ describe("processContactForm", () => {
   it("quando a API falha, também cai para o WhatsApp", async () => {
     const state = await processContactForm(form(), {
       ...options,
-      apiUrl: "https://api.exemplo.com.br",
+      api,
       deliver: vi.fn().mockResolvedValue("failed"),
     });
 
@@ -99,7 +105,7 @@ describe("processContactForm", () => {
       form({ [HONEYPOT_FIELD]: "http://spam.example" }),
       {
         ...options,
-        apiUrl: "https://api.exemplo.com.br",
+        api,
         deliver,
       },
     );

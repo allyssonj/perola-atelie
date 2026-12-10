@@ -114,5 +114,3 @@ func (h *Handler) GetStatus(ctx context.Context, _ apigen.GetStatusRequestObject
 		ServerTime:  now.UTC(),
 	}, nil
 }
-
-var _ apigen.StrictServerInterface = (*Handler)(nil)

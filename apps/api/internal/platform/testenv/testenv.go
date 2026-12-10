@@ -11,7 +11,9 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io/fs"
+	"net/http"
 	"net/url"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -29,6 +31,7 @@ import (
 const (
 	PostgresImage = "postgres:19-alpine"
 	ValkeyImage   = "valkey/valkey:9-alpine"
+	MailpitImage  = "axllent/mailpit:latest"
 
 	templateDB = "perola_template"
 )
@@ -41,7 +44,19 @@ var (
 	vkOnce sync.Once
 	vkErr  error
 	vkURL  string
+
+	mpOnce sync.Once
+	mpErr  error
+	mpInfo MailpitInfo
 )
+
+// MailpitInfo diz onde falar com o Mailpit de teste.
+type MailpitInfo struct {
+	Host     string // host do SMTP e da API HTTP
+	SMTPPort int
+	// APIURL é a base da API HTTP (ex.: http://127.0.0.1:49153).
+	APIURL string
+}
 
 // Postgres devolve a URL de um banco novo, com todas as migrações aplicadas.
 // O banco é removido no fim do teste.
@@ -69,8 +84,9 @@ func Postgres(t testing.TB) string {
 	return withDB(pgBase, name)
 }
 
-// Valkey devolve a URL de um servidor Valkey limpo (FLUSHALL na entrada).
-// Os testes que o usam não devem rodar em paralelo entre si.
+// Valkey devolve a URL de um servidor Valkey compartilhado pelo binário de testes.
+// Ele NÃO é limpo entre os testes: use chaves únicas (ex.: com um UUID) ou limpe o
+// que precisar.
 func Valkey(t testing.TB) string {
 	t.Helper()
 	skipIfShort(t)
@@ -80,6 +96,29 @@ func Valkey(t testing.TB) string {
 		t.Fatalf("testenv: subir Valkey: %v", vkErr)
 	}
 	return vkURL
+}
+
+// Mailpit devolve um servidor SMTP de teste com API HTTP (GET /api/v1/messages).
+// A caixa é esvaziada na entrada; os testes que o usam não devem rodar em paralelo entre si.
+func Mailpit(t testing.TB) MailpitInfo {
+	t.Helper()
+	skipIfShort(t)
+
+	mpOnce.Do(func() { mpInfo, mpErr = startMailpit(context.Background()) })
+	if mpErr != nil {
+		t.Fatalf("testenv: subir Mailpit: %v", mpErr)
+	}
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, mpInfo.APIURL+"/api/v1/messages", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("testenv: limpar caixa do Mailpit: %v", err)
+	}
+	_ = resp.Body.Close()
+	return mpInfo
 }
 
 func skipIfShort(t testing.TB) {
@@ -151,6 +190,33 @@ func startValkey(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("valkey://%s:%s", host, port.Port()), nil
+}
+
+func startMailpit(ctx context.Context) (MailpitInfo, error) {
+	ctr, err := testcontainers.Run(ctx, MailpitImage,
+		testcontainers.WithExposedPorts("1025/tcp", "8025/tcp"),
+		testcontainers.WithWaitStrategy(wait.ForHTTP("/readyz").WithPort("8025/tcp").WithStartupTimeout(60*time.Second)),
+	)
+	if err != nil {
+		return MailpitInfo{}, err
+	}
+	host, err := ctr.Host(ctx)
+	if err != nil {
+		return MailpitInfo{}, err
+	}
+	smtp, err := ctr.MappedPort(ctx, "1025/tcp")
+	if err != nil {
+		return MailpitInfo{}, err
+	}
+	smtpPort, err := strconv.Atoi(smtp.Port())
+	if err != nil {
+		return MailpitInfo{}, err
+	}
+	api, err := ctr.MappedPort(ctx, "8025/tcp")
+	if err != nil {
+		return MailpitInfo{}, err
+	}
+	return MailpitInfo{Host: host, SMTPPort: smtpPort, APIURL: fmt.Sprintf("http://%s:%s", host, api.Port())}, nil
 }
 
 func connect(t testing.TB, dsn string) *pgxpool.Pool {

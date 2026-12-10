@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   // Pacote do monorepo publicado como código-fonte TypeScript.
-  transpilePackages: ["@perola-atelie/ui"],
+  transpilePackages: ["@perola-atelie/ui", "@perola-atelie/api-client"],
   images: {
     remotePatterns: mediaHosts.map((hostname) => ({
       protocol: "https" as const,

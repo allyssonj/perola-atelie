@@ -26,3 +26,13 @@ sql:
               pointer: true
           - db_type: citext
             go_type: string
+          - db_type: citext
+            nullable: true
+            go_type:
+              type: string
+              pointer: true
+          - db_type: text
+            nullable: true
+            go_type:
+              type: string
+              pointer: true

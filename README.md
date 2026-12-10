@@ -7,7 +7,7 @@ avulso); a área administrativa vem depois.
 | Pasta       | O que é                                               | Estado          |
 | ----------- | ----------------------------------------------------- | --------------- |
 | `apps/web`  | Landing page em Next.js                               | Pronta          |
-| `apps/api`  | API em Go + PostgreSQL + Valkey                       | Fase 0 (fundação) |
+| `apps/api`  | API em Go + PostgreSQL + Valkey                       | Fases 0 e 1 prontas |
 | `packages/ui` | Tokens da marca e componentes shadcn compartilhados | Pronto          |
 | `packages/api-client` | Cliente TypeScript gerado do OpenAPI          | Pronto          |
 | `docs/`     | Arquitetura, contrato da API e plano do backend       | —               |
@@ -76,6 +76,7 @@ em uma máquina nova: `pnpm exec playwright install chromium`.
 | ---------------------- | --------------------------------------------------------------- |
 | `NEXT_PUBLIC_SITE_URL` | Endereço público do site (canonical, sitemap, Open Graph)       |
 | `API_URL`              | URL da API Go. Vazia = catálogo local e formulário via WhatsApp |
+| `API_INTERNAL_TOKEN`   | Segredo compartilhado com a API (`INTERNAL_TOKEN`); obrigatório se `API_URL` existir |
 | `MEDIA_HOSTS`          | Domínios de onde as fotos dos produtos podem ser carregadas     |
 
 ## Antes de publicar
@@ -97,6 +98,6 @@ O build avisa no terminal enquanto houver dado provisório. O que falta trocar:
   (Go, `postgres:19-alpine`, `valkey/valkey:9-alpine`).
 - [Contrato da API](docs/api-contrato.md) — o que o front já espera do backend.
 - [Plano do backend e do painel](docs/plano-backend-admin.md) — o que será
-  implementado no `apps/api` e no painel administrativo, por fases (a Fase 0
-  está pronta).
+  implementado no `apps/api` e no painel administrativo, por fases (as Fases 0 e 1
+  estão prontas).
 - [Design](DESIGN.md) — sistema visual.

@@ -7,9 +7,14 @@ package dbgen
 import (
 	"context"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 type Querier interface {
+	GetContactMessage(ctx context.Context, id uuid.UUID) (ContactMessage, error)
+	InsertContactMessage(ctx context.Context, arg InsertContactMessageParams) (InsertContactMessageRow, error)
+	MarkContactMessageNotified(ctx context.Context, id uuid.UUID) error
 	// Hora do servidor do banco (UTC). Usada pelo GET /v1/status e pelos testes de integração.
 	ServerTime(ctx context.Context) (time.Time, error)
 }

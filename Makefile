@@ -58,6 +58,10 @@ test: ## Testes de unidade e de integração (os de Go precisam do Docker)
 	cd $(API) && go test -race -shuffle=on -count=1 ./...
 	pnpm test
 
+.PHONY: e2e-api
+e2e-api: $(API_ENV) ## Integração site <-> API real (precisa de `make up`; sobe e derruba a API sozinho)
+	./scripts/e2e-api.sh
+
 .PHONY: check
 check: ## Tudo o que o CI exige: rode antes de dar push na main
 	$(MAKE) lint

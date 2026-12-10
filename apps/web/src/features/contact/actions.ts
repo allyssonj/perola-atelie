@@ -1,7 +1,10 @@
 "use server";
 
+import { headers } from "next/headers";
 import { env } from "@/config/env";
 import { siteConfig } from "@/config/site";
+import { apiConnectionFrom } from "@/lib/api";
+import { clientIpFrom } from "@/lib/client-ip";
 import { processContactForm } from "./process";
 import type { ContactFormState } from "./state";
 
@@ -10,7 +13,8 @@ export async function submitContact(
   formData: FormData,
 ): Promise<ContactFormState> {
   return processContactForm(formData, {
-    apiUrl: env.API_URL,
+    api: apiConnectionFrom(env),
+    clientIp: clientIpFrom(await headers()),
     whatsappNumber: siteConfig.contact.whatsapp.number,
   });
 }

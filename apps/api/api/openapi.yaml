@@ -21,6 +21,8 @@ security:
 tags:
   - name: Sistema
     description: Sondas e estado do serviço.
+  - name: Contato
+    description: Formulário de contato da landing.
 
 paths:
   /healthz:
@@ -78,6 +80,42 @@ paths:
                 $ref: "#/components/schemas/Status"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/contact-messages:
+    post:
+      operationId: createContactMessage
+      tags: [Contato]
+      summary: Recebe uma mensagem do formulário de contato
+      description: |
+        Chamada pelo servidor do Next (Server Action da landing), nunca pelo
+        navegador. A API repete a validação do front, aplica limite por IP
+        (Valkey, em `X-Forwarded-For`), grava a mensagem com a data e a versão
+        do texto de consentimento e enfileira o e-mail de aviso ao ateliê.
+
+        Limites: 5 mensagens a cada 10 minutos e 20 por dia, por IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactMessageInput"
+      responses:
+        "201":
+          description: Mensagem recebida.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactMessageCreated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -142,6 +180,61 @@ components:
           type: string
           format: date-time
           description: Hora do banco de dados, em UTC.
+
+    ContactInterest:
+      type: string
+      enum: [kit, avulso, personalizado, outro]
+      x-enum-varnames: [ContactInterestKit, ContactInterestAvulso, ContactInterestPersonalizado, ContactInterestOutro]
+
+    ContactMessageInput:
+      type: object
+      required: [name, phone, interest, message, consent, consentTextVersion]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+          example: Maria Silva
+        phone:
+          type: string
+          description: WhatsApp só com dígitos, com DDD (10 ou 11 dígitos).
+          example: "93999990000"
+        email:
+          type: string
+          nullable: true
+          maxLength: 254
+          example: maria@exemplo.com
+        interest:
+          $ref: "#/components/schemas/ContactInterest"
+        message:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          example: Quero 6 kits na cor cru para presente.
+        consent:
+          type: boolean
+          description: Precisa ser `true`; a API grava a data e hora do aceite.
+        consentTextVersion:
+          type: string
+          maxLength: 32
+          description: "Versão do texto de consentimento que a pessoa viu (ex.: 2026-12-10)."
+          example: "2026-12-10"
+        source:
+          type: string
+          maxLength: 40
+          description: Origem da mensagem (`[a-z0-9-]`). Padrão `landing-page`.
+          example: landing-page
+
+    ContactMessageCreated:
+      type: object
+      required: [id, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
 
     FieldError:
       type: object

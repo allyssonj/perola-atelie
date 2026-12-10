@@ -11,7 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	apigen "github.com/allyssonj/perola-atelie/apps/api/api/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/contact"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/httpx"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/server"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/system"
@@ -43,15 +46,25 @@ func newHandler(t *testing.T, api apigen.StrictServerInterface) http.Handler {
 	return h
 }
 
+type noopCreator struct{}
+
+func (noopCreator) Create(context.Context, contact.Input, string) (contact.Created, error) {
+	return contact.Created{ID: uuid.New(), CreatedAt: time.Now()}, nil
+}
+
 func realAPI(c clock) apigen.StrictServerInterface {
-	return system.New(system.Options{
-		Environment: "test",
-		Version:     "1.2.3",
-		Database:    okPinger{},
-		Cache:       okPinger{},
-		Clock:       c,
-		Logger:      slog.New(slog.DiscardHandler),
-	})
+	logger := slog.New(slog.DiscardHandler)
+	return server.API{
+		Handler: system.New(system.Options{
+			Environment: "test",
+			Version:     "1.2.3",
+			Database:    okPinger{},
+			Cache:       okPinger{},
+			Clock:       c,
+			Logger:      logger,
+		}),
+		Contacts: contact.NewHandler(noopCreator{}, logger),
+	}
 }
 
 func do(h http.Handler, method, path string, headers map[string]string) *httptest.ResponseRecorder {

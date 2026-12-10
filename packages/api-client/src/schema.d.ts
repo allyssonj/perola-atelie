@@ -66,6 +66,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/contact-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recebe uma mensagem do formulário de contato
+         * @description Chamada pelo servidor do Next (Server Action da landing), nunca pelo
+         *     navegador. A API repete a validação do front, aplica limite por IP
+         *     (Valkey, em `X-Forwarded-For`), grava a mensagem com a data e a versão
+         *     do texto de consentimento e enfileira o e-mail de aviso ao ateliê.
+         *
+         *     Limites: 5 mensagens a cada 10 minutos e 20 por dia, por IP.
+         */
+        post: operations["createContactMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -101,6 +126,40 @@ export interface components {
              * @description Hora do banco de dados, em UTC.
              */
             serverTime: string;
+        };
+        /** @enum {string} */
+        ContactInterest: "kit" | "avulso" | "personalizado" | "outro";
+        ContactMessageInput: {
+            /** @example Maria Silva */
+            name: string;
+            /**
+             * @description WhatsApp só com dígitos, com DDD (10 ou 11 dígitos).
+             * @example 93999990000
+             */
+            phone: string;
+            /** @example maria@exemplo.com */
+            email?: string | null;
+            interest: components["schemas"]["ContactInterest"];
+            /** @example Quero 6 kits na cor cru para presente. */
+            message: string;
+            /** @description Precisa ser `true`; a API grava a data e hora do aceite. */
+            consent: boolean;
+            /**
+             * @description Versão do texto de consentimento que a pessoa viu (ex.: 2026-12-10).
+             * @example 2026-12-10
+             */
+            consentTextVersion: string;
+            /**
+             * @description Origem da mensagem (`[a-z0-9-]`). Padrão `landing-page`.
+             * @example landing-page
+             */
+            source?: string;
+        };
+        ContactMessageCreated: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         FieldError: {
             /** @example document */
@@ -278,6 +337,35 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createContactMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Mensagem recebida. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactMessageCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };

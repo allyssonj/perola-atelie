@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/mail"
 	"strings"
 	"time"
 
@@ -21,8 +22,15 @@ const (
 	EnvProduction  = "production"
 )
 
-// MinInternalTokenLength é o tamanho mínimo do segredo compartilhado com os apps Next.
-const MinInternalTokenLength = 32
+// MinSecretLength é o tamanho mínimo dos segredos (INTERNAL_TOKEN, IP_HASH_SECRET).
+const MinSecretLength = 32
+
+// Modos de TLS do SMTP (SMTP_TLS).
+const (
+	SMTPTLSNone     = "none"     // sem criptografia: só para o Mailpit local
+	SMTPTLSStartTLS = "starttls" // porta 587
+	SMTPTLSImplicit = "tls"      // porta 465
+)
 
 // Config reúne tudo o que a API lê do ambiente.
 type Config struct {
@@ -35,8 +43,22 @@ type Config struct {
 	// InternalToken autentica os servidores do Next (X-Internal-Token).
 	InternalToken string `env:"INTERNAL_TOKEN,required,unset"`
 
+	// IPHashSecret é a chave do HMAC que transforma o IP em hash nas mensagens de contato (LGPD).
+	IPHashSecret string `env:"IP_HASH_SECRET,required,unset"`
+
 	DatabaseURL string `env:"DATABASE_URL,required"`
 	ValkeyURL   string `env:"VALKEY_URL,required"`
+
+	SMTPHost     string `env:"SMTP_HOST,required"`
+	SMTPPort     int    `env:"SMTP_PORT" envDefault:"587"`
+	SMTPUser     string `env:"SMTP_USER"`
+	SMTPPassword string `env:"SMTP_PASSWORD,unset"`
+	// SMTPTLS: none, starttls ou tls.
+	SMTPTLS string `env:"SMTP_TLS" envDefault:"starttls"`
+	// MailFrom é o remetente dos e-mails do sistema (precisa de SPF/DKIM/DMARC em produção).
+	MailFrom string `env:"MAIL_FROM,required"`
+	// ContactNotifyTo recebe o aviso de cada mensagem do formulário de contato.
+	ContactNotifyTo []string `env:"CONTACT_NOTIFY_TO,required" envSeparator:","`
 }
 
 // Load lê o ambiente do processo. Erros de todas as variáveis vêm juntos.
@@ -86,14 +108,59 @@ func (c Config) validate() error {
 		errs = append(errs, errors.New("SHUTDOWN_TIMEOUT deve ser positivo"))
 	}
 
-	if len(c.InternalToken) < MinInternalTokenLength {
-		errs = append(errs, fmt.Errorf("INTERNAL_TOKEN deve ter ao menos %d caracteres", MinInternalTokenLength))
-	}
-	if c.IsProduction() && strings.HasPrefix(c.InternalToken, "dev-") {
-		errs = append(errs, errors.New("INTERNAL_TOKEN de exemplo não pode ser usado em produção"))
-	}
+	errs = append(errs, c.validateSecret("INTERNAL_TOKEN", c.InternalToken)...)
+	errs = append(errs, c.validateSecret("IP_HASH_SECRET", c.IPHashSecret)...)
+	errs = append(errs, c.validateMail()...)
 
 	return errors.Join(errs...)
+}
+
+func (c Config) validateSecret(name, value string) []error {
+	var errs []error
+	if len(value) < MinSecretLength {
+		errs = append(errs, fmt.Errorf("%s deve ter ao menos %d caracteres", name, MinSecretLength))
+	}
+	if c.IsProduction() && strings.HasPrefix(value, "dev-") {
+		errs = append(errs, fmt.Errorf("%s de exemplo não pode ser usado em produção", name))
+	}
+	return errs
+}
+
+func (c Config) validateMail() []error {
+	var errs []error
+
+	if c.SMTPPort < 1 || c.SMTPPort > 65535 {
+		errs = append(errs, fmt.Errorf("SMTP_PORT inválida: %d", c.SMTPPort))
+	}
+
+	switch c.SMTPTLS {
+	case SMTPTLSNone:
+		if c.IsProduction() {
+			errs = append(errs, errors.New("SMTP_TLS=none não é permitido em produção"))
+		}
+	case SMTPTLSStartTLS, SMTPTLSImplicit:
+	default:
+		errs = append(errs, fmt.Errorf("SMTP_TLS deve ser %s, %s ou %s (recebido %q)",
+			SMTPTLSNone, SMTPTLSStartTLS, SMTPTLSImplicit, c.SMTPTLS))
+	}
+
+	if (c.SMTPUser == "") != (c.SMTPPassword == "") {
+		errs = append(errs, errors.New("SMTP_USER e SMTP_PASSWORD devem ser informados juntos"))
+	}
+
+	if _, err := parseAddress(c.MailFrom); err != nil {
+		errs = append(errs, fmt.Errorf("MAIL_FROM inválido: %w", err))
+	}
+	for _, to := range c.ContactNotifyTo {
+		if _, err := parseAddress(to); err != nil {
+			errs = append(errs, fmt.Errorf("CONTACT_NOTIFY_TO inválido (%q): %w", to, err))
+		}
+	}
+	return errs
+}
+
+func parseAddress(s string) (*mail.Address, error) {
+	return mail.ParseAddress(strings.TrimSpace(s))
 }
 
 // IsProduction diz se a API roda em produção.

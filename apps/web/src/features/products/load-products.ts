@@ -1,3 +1,4 @@
+import type { ApiConnection } from "@/lib/api";
 import { type Product, productListResponseSchema } from "./schema";
 
 export const PRODUCTS_ENDPOINT = "/v1/products";
@@ -8,8 +9,8 @@ type Fetcher = (
 ) => Promise<Pick<Response, "ok" | "status" | "json">>;
 
 type LoadProductsOptions = {
-  /** URL base da API em Go. Sem ela, devolve o catálogo local. */
-  apiUrl?: string;
+  /** Conexão com a API em Go. Sem ela, devolve o catálogo local. */
+  api?: ApiConnection;
   /** Catálogo usado enquanto a API não existe ou quando ela falha. */
   fallback: Product[];
   fetcher?: Fetcher;
@@ -22,18 +23,21 @@ type LoadProductsOptions = {
  * A landing page nunca pode quebrar por causa do backend.
  */
 export async function loadProducts({
-  apiUrl,
+  api,
   fallback,
   fetcher = fetch,
   onError = (error) =>
     console.error("[products] usando catálogo local:", error),
 }: LoadProductsOptions): Promise<Product[]> {
-  if (!apiUrl) return visible(fallback);
+  if (!api) return visible(fallback);
 
   try {
-    const endpoint = new URL(PRODUCTS_ENDPOINT, apiUrl).toString();
+    const endpoint = new URL(PRODUCTS_ENDPOINT, api.baseUrl).toString();
     const response = await fetcher(endpoint, {
-      headers: { Accept: "application/json" },
+      headers: {
+        Accept: "application/json",
+        "X-Internal-Token": api.internalToken,
+      },
       signal: AbortSignal.timeout(5000),
     });
 
