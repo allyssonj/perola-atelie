@@ -9,12 +9,16 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	apigen "github.com/allyssonj/perola-atelie/apps/api/api/gen"
 	dbgen "github.com/allyssonj/perola-atelie/apps/api/db/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/auth"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/contact"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/cache"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/config"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/crypto"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/database"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/jobs"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/mailer"
@@ -53,10 +57,39 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		To:       cfg.ContactNotifyTo,
 		Location: cfg.Location(),
 	})
+	aead, err := newAEAD(cfg)
+	if err != nil {
+		return err
+	}
+	river.AddWorker(workers, &auth.EmailWorker{
+		Queries:  dbgen.New(pool),
+		Mailer:   smtp,
+		AEAD:     aead,
+		AdminURL: cfg.AdminURL,
+	})
 	queue, err := jobs.New(pool, workers, logger, jobs.Options{})
 	if err != nil {
 		return err
 	}
+
+	limiter := ratelimit.New(valkey, "perola:rl")
+	authService := auth.NewService(auth.Options{
+		Pool:        pool,
+		Hasher:      crypto.NewHasher(argon2Params(cfg), cfg.Argon2MaxConcurrency),
+		AEAD:        aead,
+		Limiter:     limiter,
+		Challenges:  auth.NewValkeyChallenges(valkey, "perola:auth"),
+		Jobs:        queue,
+		Logger:      logger,
+		IdleTTL:     cfg.SessionIdleTTL,
+		AbsoluteTTL: cfg.SessionAbsoluteTTL,
+		TOTPIssuer:  cfg.TOTPIssuer,
+	})
+	spec, err := apigen.GetSpec()
+	if err != nil {
+		return fmt.Errorf("server: ler o OpenAPI: %w", err)
+	}
+	authRules := auth.RulesFromSpec(spec)
 
 	sys := system.New(system.Options{
 		Environment: cfg.Env,
@@ -69,7 +102,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	contactService := contact.NewService(contact.ServiceOptions{
 		Pool:      pool,
 		Store:     store,
-		Limiter:   ratelimit.New(valkey, "perola:rl"),
+		Limiter:   limiter,
 		Jobs:      queue,
 		IPHashKey: []byte(cfg.IPHashSecret),
 		Logger:    logger,
@@ -78,10 +111,8 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	handler, err := NewHandler(HandlerOptions{
 		Logger:        logger,
 		InternalToken: cfg.InternalToken,
-		API: API{
-			Handler:  sys,
-			Contacts: contact.NewHandler(contactService, logger),
-		},
+		API:           NewAPI(sys, auth.NewHandler(authService, logger), contact.NewHandler(contactService, logger)),
+		Middlewares:   []apigen.MiddlewareFunc{auth.Middleware(authService, authRules)},
 	})
 	if err != nil {
 		return err
@@ -144,4 +175,32 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	}
 	logger.InfoContext(ctx, "desligado")
 	return nil
+}
+
+// argon2Params converte a configuração nos parâmetros do Argon2id.
+func argon2Params(cfg config.Config) crypto.Argon2Params {
+	return crypto.Argon2Params{MemoryKiB: cfg.Argon2MemoryKiB, Time: cfg.Argon2Time, Parallelism: cfg.Argon2Parallelism}
+}
+
+// newAEAD cria o cifrador de segredos (TOTP e tokens de e-mail) a partir de ENCRYPTION_KEY.
+func newAEAD(cfg config.Config) (*crypto.AEAD, error) {
+	key, err := crypto.ParseKey(cfg.EncryptionKey)
+	if err != nil {
+		return nil, fmt.Errorf("server: ENCRYPTION_KEY: %w", err)
+	}
+	return crypto.NewAEAD(key)
+}
+
+// NewAuthAdmin monta o Service de autenticação para os comandos de terminal
+// (`api seed`, `api admin reset-access`): sem rede, só o que acessa o banco e a fila.
+func NewAuthAdmin(cfg config.Config, pool *pgxpool.Pool) (*auth.Service, error) {
+	aead, err := newAEAD(cfg)
+	if err != nil {
+		return nil, err
+	}
+	queue, err := jobs.NewInsertOnly(pool)
+	if err != nil {
+		return nil, err
+	}
+	return auth.NewService(auth.Options{Pool: pool, AEAD: aead, Jobs: queue}), nil
 }

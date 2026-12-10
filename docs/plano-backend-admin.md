@@ -887,18 +887,79 @@ integração (`make e2e-api`) cobre os dois caminhos e o limite de envios.
   (finalidade, prazo de retenção e o hash de IP) e definir o prazo de
   anonimização das mensagens (campo `anonymized_at` já existe; a rotina é da Fase 8).
 
-### Fase 2 — Autenticação (G)
+### Fase 2 — Autenticação (G) ✅
 
-- [ ] Migrações de `users`, `sessions`, `user_tokens`, `user_recovery_codes`
-- [ ] Argon2id (hash, verificação, re-hash, semáforo)
-- [ ] Login, logout, `me`, sessões, rate limit e bloqueio temporário
-- [ ] Esqueci minha senha, redefinição, convite
-- [ ] 2FA: configurar, confirmar, códigos de recuperação, desligar
-- [ ] `api seed` (super admin) e `api admin reset-access`
-- [ ] `apps/admin`: páginas de autenticação, layout do painel, "Minha conta"
+- [x] Migrações de `users`, `sessions`, `user_tokens`, `user_recovery_codes`
+- [x] Argon2id (hash, verificação, re-hash, semáforo)
+- [x] Login, logout, `me`, sessões, rate limit e bloqueio temporário
+- [x] Esqueci minha senha, redefinição, convite
+- [x] 2FA: configurar, confirmar, códigos de recuperação, desligar
+- [x] `api seed` (super admin) e `api admin reset-access`
+- [x] `apps/admin`: páginas de autenticação, layout do painel, "Minha conta"
 
 Pronto quando: o super admin do seed define a senha, ativa o 2FA, sai, entra
-com 2FA e recupera a senha por e-mail — tudo coberto por Playwright.
+com 2FA e recupera a senha por e-mail — tudo coberto por Playwright. **Feito**:
+`make e2e-api` roda esse fluxo no navegador contra a API real (convite lido do
+Mailpit); `internal/auth` cobre o mesmo fluxo e os casos de borda via HTTP.
+
+**Como ficou / desvios do plano**
+
+- **Sessão opaca, token só como hash**: 32 bytes aleatórios; no banco fica o
+  SHA-256. Expira após 8 h sem uso (`SESSION_IDLE_TTL`) e 7 dias no total
+  (`SESSION_ABSOLUTE_TTL`). O navegador nunca fala com a API: o `apps/admin`
+  guarda o token no cookie `__Host-pa_session` (HttpOnly, Secure, SameSite=Lax)
+  e o repassa em `Authorization: Bearer` junto com o `X-Internal-Token`.
+- **Autenticação por middleware HTTP derivado do OpenAPI**: operação com
+  `SessionToken` em `security` exige sessão; `x-allow-restricted: true` libera
+  a operação para sessão restrita. Um teste percorre o contrato e garante 401
+  sem sessão em todas as operações protegidas, então rota nova não nasce aberta.
+- **Sessão restrita**: super admin sem 2FA entra com sessão que só serve para
+  configurar o 2FA (`me`, `logout`, `2fa/setup`, `2fa/confirm`); confirmar o
+  2FA libera a mesma sessão.
+- **2FA obrigatório para super admin** (`users.is_super_admin`). A coluna
+  boolean é provisória: a Fase 3 migra para roles e passa a exigir 2FA por role.
+  Não existe `must_change_password`: o seed usa convite, sem senha inicial.
+- **Argon2id** (PHC, padrão 64 MiB / 3 passadas / 1 thread), semáforo
+  (`ARGON2_MAX_CONCURRENCY`) para a memória não explodir sob ataque, re-hash
+  transparente quando os parâmetros sobem e hash "fantasma" para e-mail
+  inexistente (mesma resposta e custo parecido).
+- **Política de senha**: 12–128 caracteres, sem regra de composição; recusa
+  senhas comuns (lista embutida), com nome/e-mail da pessoa e sequências ou
+  repetições óbvias.
+- **Bloqueio**: 5 falhas seguidas (senha ou 2FA) bloqueiam a conta por 1, 2,
+  4, 8, 16 min, teto de 30. Conta bloqueada responde igual a senha errada
+  (não revela que existe). Só um login completo zera o contador.
+- **Rate limit** (Valkey): login 8/10 min e 40/24 h por e-mail e 20/10 min por
+  IP; 2FA 30/10 min por IP; esqueci a senha 3/h por e-mail e 10/h por IP;
+  tokens de convite/redefinição 10/10 min por IP. Resposta 429 com
+  `Retry-After`. Diferente do formulário de contato, aqui o limite **falha
+  fechado**: com o Valkey fora do ar o login é negado.
+- **2FA**: TOTP (±1 passo), segredo cifrado com AES-256-GCM
+  (`ENCRYPTION_KEY`, AAD = id do usuário), código usado não vale de novo
+  (`totp_last_step`), desafio de login em Valkey (5 min, 5 tentativas),
+  10 códigos de recuperação `XXXX-XXXX-XXXX` (hash SHA-256, uso único).
+  Desligar/regenerar exige senha + código do app; desligar derruba as outras
+  sessões e é recusado para quem tem 2FA obrigatório.
+- **Convite 72 h, redefinição 30 min**, uso único, só o hash no banco; pedir
+  outro link invalida o anterior. O token vai **cifrado** nos argumentos do job
+  do River (nunca em texto puro na fila). Redefinir derruba todas as sessões e
+  mantém o 2FA; trocar a senha logado derruba só as outras.
+- **Recuperação por terminal**: `api admin reset-access <e-mail>` desliga o
+  2FA, apaga os códigos, remove o bloqueio, encerra as sessões e imprime um link
+  (não é salvo nem enviado por e-mail).
+- **Auditoria**: a tabela `audit_logs` é da Fase 3; até lá os eventos saem em
+  log estruturado (`event: auth.*`) sem senha, token ou código.
+- **Sem cache de sessão ainda**: cada requisição consulta o banco (índice por
+  hash). Cache em Valkey só se a medição pedir.
+- **LGPD**: `sessions` guarda IP e user-agent do **time interno** (para a lista
+  "sessões abertas"), diferente do visitante do site, que só tem hash de IP.
+  Mencionar na política de privacidade do painel e definir retenção na Fase 8.
+- **Pendente antes de ir ao ar**: `ENCRYPTION_KEY` própria (a do `.env.example`
+  é recusada em produção; trocá-la depois invalida os 2FA configurados) e
+  `ADMIN_URL` em https.
+- **Novas variáveis da API**: `ENCRYPTION_KEY`, `ADMIN_URL` (obrigatórias),
+  `TOTP_ISSUER`, `ARGON2_*`, `SESSION_*`; só na CLI, `SEED_SUPER_ADMIN_NAME` e
+  `SEED_SUPER_ADMIN_EMAIL`. Do painel: `API_URL` e `API_INTERNAL_TOKEN`.
 
 ### Fase 3 — Roles, permissions e usuários (G)
 

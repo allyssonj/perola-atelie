@@ -1,4 +1,4 @@
-name: Integração site + API
+name: Integração site + painel + API
 
 on:
   push:
@@ -52,9 +52,10 @@ jobs:
       - name: Subir PostgreSQL, Valkey e Mailpit
         run: docker compose up -d --wait
 
-      # O script compila a API, migra o banco, sobe a API e roda o Playwright
-      # contra o site real (e contra um site com a API fora do ar).
-      - name: Site <-> API real
+      # O script compila a API, migra o banco, semeia um super admin, sobe a API e
+      # roda o Playwright contra o site e o painel reais (o site também contra a
+      # API fora do ar).
+      - name: Site e painel <-> API real
         run: ./scripts/e2e-api.sh --trace off
         env:
           CI: "true"
@@ -62,6 +63,8 @@ jobs:
           APP_ENV: development
           INTERNAL_TOKEN: dev-0123456789abcdef0123456789abcdef
           IP_HASH_SECRET: dev-ip-hash-0123456789abcdef0123456789abcdef
+          ENCRYPTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          ADMIN_URL: http://localhost:3200
           DATABASE_URL: postgres://perola:perola@localhost:5432/perola?sslmode=disable
           VALKEY_URL: valkey://localhost:6379
           SMTP_HOST: 127.0.0.1

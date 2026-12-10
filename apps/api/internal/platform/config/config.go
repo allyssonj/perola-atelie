@@ -7,10 +7,13 @@ import (
 	"log/slog"
 	"net"
 	"net/mail"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/caarlos0/env/v11"
+
+	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/crypto"
 	// Embute o banco de fusos horários: a imagem de produção não tem /usr/share/zoneinfo.
 	_ "time/tzdata"
 )
@@ -59,6 +62,25 @@ type Config struct {
 	MailFrom string `env:"MAIL_FROM,required"`
 	// ContactNotifyTo recebe o aviso de cada mensagem do formulário de contato.
 	ContactNotifyTo []string `env:"CONTACT_NOTIFY_TO,required" envSeparator:","`
+
+	// EncryptionKey cifra segredos no banco (TOTP) com AES-256-GCM: 64 caracteres hexadecimais.
+	// Trocá-la invalida os 2FA já configurados.
+	EncryptionKey string `env:"ENCRYPTION_KEY,required,unset"`
+
+	// Argon2id das senhas. Os padrões seguem a recomendação do plano (64 MiB, 3 iterações).
+	Argon2MemoryKiB      uint32 `env:"ARGON2_MEMORY_KIB" envDefault:"65536"`
+	Argon2Time           uint32 `env:"ARGON2_TIME" envDefault:"3"`
+	Argon2Parallelism    uint8  `env:"ARGON2_PARALLELISM" envDefault:"1"`
+	Argon2MaxConcurrency int    `env:"ARGON2_MAX_CONCURRENCY" envDefault:"4"`
+
+	// SessionIdleTTL é o prazo sem uso; SessionAbsoluteTTL, a vida máxima da sessão.
+	SessionIdleTTL     time.Duration `env:"SESSION_IDLE_TTL" envDefault:"8h"`
+	SessionAbsoluteTTL time.Duration `env:"SESSION_ABSOLUTE_TTL" envDefault:"168h"`
+
+	// AdminURL é o endereço público do painel; entra nos links dos e-mails de convite e de redefinição.
+	AdminURL string `env:"ADMIN_URL,required"`
+	// TOTPIssuer é o nome que o aplicativo autenticador mostra.
+	TOTPIssuer string `env:"TOTP_ISSUER" envDefault:"Pérola Ateliê"`
 }
 
 // Load lê o ambiente do processo. Erros de todas as variáveis vêm juntos.
@@ -111,6 +133,7 @@ func (c Config) validate() error {
 	errs = append(errs, c.validateSecret("INTERNAL_TOKEN", c.InternalToken)...)
 	errs = append(errs, c.validateSecret("IP_HASH_SECRET", c.IPHashSecret)...)
 	errs = append(errs, c.validateMail()...)
+	errs = append(errs, c.validateAuth()...)
 
 	return errors.Join(errs...)
 }
@@ -155,6 +178,47 @@ func (c Config) validateMail() []error {
 		if _, err := parseAddress(to); err != nil {
 			errs = append(errs, fmt.Errorf("CONTACT_NOTIFY_TO inválido (%q): %w", to, err))
 		}
+	}
+	return errs
+}
+
+// ExampleEncryptionKey é a chave do .env.example: serve para desenvolvimento e é recusada em produção.
+const ExampleEncryptionKey = "0000000000000000000000000000000000000000000000000000000000000000"
+
+func (c Config) validateAuth() []error {
+	var errs []error
+
+	if _, err := crypto.ParseKey(c.EncryptionKey); err != nil {
+		errs = append(errs, fmt.Errorf("ENCRYPTION_KEY inválida: %w", err))
+	} else if c.IsProduction() && c.EncryptionKey == ExampleEncryptionKey {
+		errs = append(errs, errors.New("ENCRYPTION_KEY de exemplo não pode ser usada em produção"))
+	}
+
+	if c.Argon2Parallelism < 1 || c.Argon2Parallelism > 16 {
+		errs = append(errs, errors.New("ARGON2_PARALLELISM deve ficar entre 1 e 16"))
+	}
+	if c.Argon2MaxConcurrency < 1 {
+		errs = append(errs, errors.New("ARGON2_MAX_CONCURRENCY deve ser ao menos 1"))
+	}
+	if c.Argon2MemoryKiB < 8 || c.Argon2Time < 1 {
+		errs = append(errs, errors.New("ARGON2_MEMORY_KIB (mín. 8) e ARGON2_TIME (mín. 1) inválidos"))
+	}
+	if c.IsProduction() && (c.Argon2MemoryKiB < 19456 || c.Argon2Time < 2) {
+		errs = append(errs, errors.New("em produção ARGON2_MEMORY_KIB deve ser >= 19456 e ARGON2_TIME >= 2 (mínimo recomendado pela OWASP)"))
+	}
+
+	if c.SessionIdleTTL <= 0 || c.SessionAbsoluteTTL <= 0 {
+		errs = append(errs, errors.New("SESSION_IDLE_TTL e SESSION_ABSOLUTE_TTL devem ser positivos"))
+	} else if c.SessionIdleTTL > c.SessionAbsoluteTTL {
+		errs = append(errs, errors.New("SESSION_IDLE_TTL não pode passar de SESSION_ABSOLUTE_TTL"))
+	}
+
+	u, err := url.Parse(c.AdminURL)
+	switch {
+	case err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https"):
+		errs = append(errs, errors.New("ADMIN_URL inválida (use http:// ou https:// com o host)"))
+	case c.IsProduction() && u.Scheme != "https":
+		errs = append(errs, errors.New("ADMIN_URL deve usar https em produção"))
 	}
 	return errs
 }

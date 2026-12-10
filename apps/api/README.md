@@ -28,6 +28,7 @@ Na primeira vez o `make dev` cria `apps/api/.env` a partir do
 | `GET /readyz` | não | PostgreSQL e Valkey respondem (503 se não, ou durante o desligamento) |
 | `GET /v1/status` | `X-Internal-Token` | Versão, ambiente e hora do banco |
 | `POST /v1/contact-messages` | `X-Internal-Token` | Recebe o formulário de contato (ver [`docs/api-contrato.md`](../../docs/api-contrato.md)) |
+| `/v1/auth/*` | `X-Internal-Token` + `Authorization: Bearer` (exceto login, esqueci a senha, convite) | Login, 2FA, sessões, senha (ver [`docs/api-contrato.md`](../../docs/api-contrato.md)) |
 
 O contrato completo é [`api/openapi.yaml`](./api/openapi.yaml): dele saem o
 servidor Go (`api/gen`) e o cliente TypeScript (`packages/api-client`). Para
@@ -52,6 +53,12 @@ em `StrictServerInterface`. Rota sem `security: []` exige o token por padrão.
 | `SMTP_USER` / `SMTP_PASSWORD` | vazios | Autenticação SMTP (sempre as duas juntas) |
 | `MAIL_FROM` | — (obrigatória) | Remetente, ex.: `"Pérola Ateliê <site@perolaatelie.com.br>"` |
 | `CONTACT_NOTIFY_TO` | — (obrigatória) | Quem recebe o aviso de nova mensagem (vários, separados por vírgula) |
+| `ENCRYPTION_KEY` | — (obrigatória) | 64 hexadecimais (`openssl rand -hex 32`); cifra o segredo do 2FA. A do `.env.example` é recusada em produção; trocar invalida os 2FA |
+| `ADMIN_URL` | — (obrigatória) | Endereço público do painel (links dos e-mails); https em produção |
+| `TOTP_ISSUER` | `Pérola Ateliê` | Nome mostrado no aplicativo autenticador |
+| `ARGON2_MEMORY_KIB` / `ARGON2_TIME` / `ARGON2_PARALLELISM` | `65536` / `3` / `1` | Custo do Argon2id (produção: memória ≥ 19456 e tempo ≥ 2) |
+| `ARGON2_MAX_CONCURRENCY` | `4` | Hashes simultâneos (limita a memória sob ataque) |
+| `SESSION_IDLE_TTL` / `SESSION_ABSOLUTE_TTL` | `8h` / `168h` | Expiração por inatividade e vida máxima da sessão |
 
 Erros de configuração são listados todos juntos e a API não sobe.
 
@@ -61,6 +68,8 @@ Erros de configuração são listados todos juntos e a API não sobe.
 api serve                    servidor HTTP (desliga com SIGINT/SIGTERM)
 api migrate [up|down|status] migrações (goose, com lock no PostgreSQL)
 api healthcheck              consulta /healthz (usado pelo HEALTHCHECK do Docker)
+api seed                     cria o super admin (SEED_SUPER_ADMIN_NAME/EMAIL) e imprime o link de convite
+api admin reset-access <e-mail>  desliga o 2FA, limpa bloqueio e sessões e imprime um link de redefinição
 api version
 ```
 
@@ -73,8 +82,9 @@ db/                  migrations/ (goose), queries/ (sqlc), gen/ (sqlc), embed.go
 internal/
   platform/          config, database (pool, InTx, migrações), cache (Valkey),
                      httpx (problem+json, request_id, IP real, token), ratelimit (Valkey),
-                     validate, mailer (SMTP), jobs (River), testenv
+                     validate, mailer (SMTP), jobs (River), crypto (Argon2id, AES-GCM, tokens), testenv
   contact/           formulário de contato: validação, serviço, fila, e-mail, handler
+  auth/              login, sessões, 2FA, convite/redefinição, seed e reset-access, middleware de sessão
   system/            healthz, readyz, v1/status
   server/            roteador, middlewares, ciclo de vida
 ```

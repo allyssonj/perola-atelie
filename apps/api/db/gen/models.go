@@ -7,6 +7,7 @@ package dbgen
 import (
 	"database/sql/driver"
 	"fmt"
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
@@ -129,4 +130,57 @@ type RiverQueue struct {
 	Metadata  []byte
 	PausedAt  *time.Time
 	UpdatedAt time.Time
+}
+
+type Session struct {
+	ID            uuid.UUID
+	UserID        uuid.UUID
+	TokenHash     []byte
+	ExpiresAt     time.Time
+	IdleExpiresAt time.Time
+	LastSeenAt    time.Time
+	Restricted    bool
+	Ip            *netip.Addr
+	UserAgent     *string
+	RevokedAt     *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type User struct {
+	ID               uuid.UUID
+	Name             string
+	Email            string
+	PasswordHash     *string
+	Status           string
+	IsSuperAdmin     bool
+	TotpSecretEnc    []byte
+	TotpEnabledAt    *time.Time
+	TotpLastStep     pgtype.Int8
+	FailedLoginCount int32
+	LockedUntil      *time.Time
+	LastLoginAt      *time.Time
+	CreatedBy        uuid.NullUUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	DeletedAt        *time.Time
+}
+
+type UserRecoveryCode struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	CodeHash  []byte
+	UsedAt    *time.Time
+	CreatedAt time.Time
+}
+
+type UserToken struct {
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Kind        string
+	TokenHash   []byte
+	ExpiresAt   time.Time
+	UsedAt      *time.Time
+	RequestedIp *netip.Addr
+	CreatedAt   time.Time
 }

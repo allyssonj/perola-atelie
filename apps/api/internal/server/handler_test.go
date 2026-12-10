@@ -54,8 +54,8 @@ func (noopCreator) Create(context.Context, contact.Input, string) (contact.Creat
 
 func realAPI(c clock) apigen.StrictServerInterface {
 	logger := slog.New(slog.DiscardHandler)
-	return server.API{
-		Handler: system.New(system.Options{
+	return server.NewAPI(
+		system.New(system.Options{
 			Environment: "test",
 			Version:     "1.2.3",
 			Database:    okPinger{},
@@ -63,8 +63,9 @@ func realAPI(c clock) apigen.StrictServerInterface {
 			Clock:       c,
 			Logger:      logger,
 		}),
-		Contacts: contact.NewHandler(noopCreator{}, logger),
-	}
+		nil,
+		contact.NewHandler(noopCreator{}, logger),
+	)
 }
 
 func do(h http.Handler, method, path string, headers map[string]string) *httptest.ResponseRecorder {

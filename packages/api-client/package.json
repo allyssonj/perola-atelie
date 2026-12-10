@@ -6,7 +6,8 @@
   "description": "Tipos e cliente TypeScript da API, gerados de apps/api/api/openapi.yaml.",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema.d.ts"
+    "./schema": "./src/schema.d.ts",
+    "./client-ip": "./src/client-ip.ts"
   },
   "scripts": {
     "generate": "openapi-typescript ../../apps/api/api/openapi.yaml -o src/schema.d.ts",

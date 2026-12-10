@@ -55,3 +55,14 @@ func New(pool *pgxpool.Pool, workers *river.Workers, logger *slog.Logger, opts O
 	}
 	return client, nil
 }
+
+// NewInsertOnly cria um cliente que só enfileira (sem processar). Serve aos
+// comandos de terminal (`api seed`): as tarefas ficam na fila e o servidor, ao
+// subir, as executa.
+func NewInsertOnly(pool *pgxpool.Pool) (*Client, error) {
+	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{})
+	if err != nil {
+		return nil, fmt.Errorf("jobs: criar cliente: %w", err)
+	}
+	return client, nil
+}

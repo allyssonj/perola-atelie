@@ -7,7 +7,8 @@ avulso); a área administrativa vem depois.
 | Pasta       | O que é                                               | Estado          |
 | ----------- | ----------------------------------------------------- | --------------- |
 | `apps/web`  | Landing page em Next.js                               | Pronta          |
-| `apps/api`  | API em Go + PostgreSQL + Valkey                       | Fases 0 e 1 prontas |
+| `apps/api`  | API em Go + PostgreSQL + Valkey                       | Fases 0 a 2 prontas |
+| `apps/admin` | Painel administrativo em Next.js (login, 2FA, conta) | Fase 2 pronta   |
 | `packages/ui` | Tokens da marca e componentes shadcn compartilhados | Pronto          |
 | `packages/api-client` | Cliente TypeScript gerado do OpenAPI          | Pronto          |
 | `docs/`     | Arquitetura, contrato da API e plano do backend       | —               |
@@ -46,12 +47,25 @@ curl localhost:8080/readyz   # {"checks":{"cache":"ok","database":"ok"},"status"
 | ---------------- | ----------------------------------------------------------------- |
 | `make up`/`down` | Sobe/para os serviços do `compose.yaml`                           |
 | `make migrate`   | Aplica as migrações (goose)                                       |
+| `make seed`      | Cria o super admin (`SEED_SUPER_ADMIN_NAME/EMAIL`) e mostra o link de convite |
+| `make dev-admin` | Painel em http://localhost:3200 (com a API no ar)                 |
 | `make gen`       | Regenera sqlc, código Go do OpenAPI e o cliente TypeScript        |
 | `make lint`      | Biome + gofumpt + golangci-lint                                   |
 | `make test`      | Testes de Go (com Docker: PostgreSQL e Valkey reais) e do pnpm    |
 | `make check`     | Tudo o que o CI exige. **Rode antes de dar push na `main`.**      |
 
 Detalhes e variáveis em [`apps/api/README.md`](apps/api/README.md).
+
+### Entrar no painel pela primeira vez
+
+```bash
+SEED_SUPER_ADMIN_NAME="Seu Nome" SEED_SUPER_ADMIN_EMAIL=voce@exemplo.com make seed
+# abra o link impresso (ou o e-mail no Mailpit, http://localhost:8025),
+# defina a senha e configure o 2FA em http://localhost:3200
+```
+
+Perdeu a senha e o 2FA? `go run ./cmd/api admin reset-access voce@exemplo.com`
+(em `apps/api`) imprime um link novo e desliga o 2FA.
 
 ## Scripts (`apps/web`)
 
@@ -98,6 +112,6 @@ O build avisa no terminal enquanto houver dado provisório. O que falta trocar:
   (Go, `postgres:19-alpine`, `valkey/valkey:9-alpine`).
 - [Contrato da API](docs/api-contrato.md) — o que o front já espera do backend.
 - [Plano do backend e do painel](docs/plano-backend-admin.md) — o que será
-  implementado no `apps/api` e no painel administrativo, por fases (as Fases 0 e 1
+  implementado no `apps/api` e no painel administrativo, por fases (as Fases 0, 1 e 2
   estão prontas).
 - [Design](DESIGN.md) — sistema visual.

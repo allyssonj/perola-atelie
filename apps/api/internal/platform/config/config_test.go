@@ -11,6 +11,9 @@ import (
 
 const goodToken = "0123456789abcdef0123456789abcdef"
 
+// goodKey: 32 bytes em hexadecimal que não é a chave de exemplo.
+const goodKey = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+
 func baseVars() map[string]string {
 	return map[string]string{
 		"INTERNAL_TOKEN":    goodToken,
@@ -21,6 +24,8 @@ func baseVars() map[string]string {
 		"SMTP_TLS":          "none",
 		"MAIL_FROM":         "Pérola Ateliê <nao-responda@perolaatelie.com.br>",
 		"CONTACT_NOTIFY_TO": "contato@perolaatelie.com.br, dona@perolaatelie.com.br",
+		"ENCRYPTION_KEY":    goodKey,
+		"ADMIN_URL":         "http://localhost:3200",
 	}
 }
 
@@ -138,5 +143,74 @@ func TestParseLogLevel(t *testing.T) {
 	}
 	if _, err := config.ParseLogLevel("xyz"); err == nil {
 		t.Error("esperava erro para nível inválido")
+	}
+}
+
+func TestLoadFrom_authDefaults(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := config.LoadFrom(baseVars())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Argon2MemoryKiB != 65536 || cfg.Argon2Time != 3 || cfg.Argon2Parallelism != 1 || cfg.Argon2MaxConcurrency != 4 {
+		t.Errorf("argon2 = %d/%d/%d/%d", cfg.Argon2MemoryKiB, cfg.Argon2Time, cfg.Argon2Parallelism, cfg.Argon2MaxConcurrency)
+	}
+	if cfg.SessionIdleTTL != 8*time.Hour || cfg.SessionAbsoluteTTL != 7*24*time.Hour {
+		t.Errorf("sessão = %v / %v", cfg.SessionIdleTTL, cfg.SessionAbsoluteTTL)
+	}
+	if cfg.TOTPIssuer != "Pérola Ateliê" {
+		t.Errorf("TOTPIssuer = %q", cfg.TOTPIssuer)
+	}
+}
+
+func TestLoadFrom_authInvalid(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]map[string]string{
+		"ENCRYPTION_KEY":         {"ENCRYPTION_KEY": "curta"},
+		"ARGON2_PARALLELISM":     {"ARGON2_PARALLELISM": "0"},
+		"ARGON2_MAX_CONCURRENCY": {"ARGON2_MAX_CONCURRENCY": "0"},
+		"ARGON2_MEMORY_KIB":      {"ARGON2_MEMORY_KIB": "1"},
+		"SESSION_IDLE_TTL":       {"SESSION_IDLE_TTL": "200h"},
+		"ADMIN_URL":              {"ADMIN_URL": "painel"},
+	}
+	for name, overrides := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := config.LoadFrom(with(overrides))
+			if err == nil || !strings.Contains(err.Error(), name) {
+				t.Errorf("err = %v, esperava citar %s", err, name)
+			}
+		})
+	}
+}
+
+func TestLoadFrom_authProductionRules(t *testing.T) {
+	t.Parallel()
+
+	prod := map[string]string{
+		"APP_ENV":        "production",
+		"INTERNAL_TOKEN": strings.Repeat("x", 40),
+		"IP_HASH_SECRET": strings.Repeat("y", 40),
+		"SMTP_TLS":       "starttls",
+		"ADMIN_URL":      "https://painel.perolaatelie.com.br",
+	}
+	if _, err := config.LoadFrom(with(prod)); err != nil {
+		t.Fatalf("produção válida recusada: %v", err)
+	}
+
+	for name, overrides := range map[string]map[string]string{
+		"ENCRYPTION_KEY":    {"ENCRYPTION_KEY": config.ExampleEncryptionKey},
+		"ARGON2_MEMORY_KIB": {"ARGON2_MEMORY_KIB": "8192"},
+		"ADMIN_URL":         {"ADMIN_URL": "http://painel.perolaatelie.com.br"},
+	} {
+		vars := with(prod)
+		for k, v := range overrides {
+			vars[k] = v
+		}
+		if _, err := config.LoadFrom(vars); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s: err = %v", name, err)
+		}
 	}
 }

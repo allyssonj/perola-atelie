@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@import "@perola-atelie/ui/styles/tokens.css";
+
+/* O painel é ferramenta de trabalho: base compartilhada, sem os enfeites da landing. */
+@layer components {
+  /* Link de texto dentro de parágrafos e formulários. */
+  .text-link {
+    @apply rounded-sm font-medium text-primary-deep underline underline-offset-4 outline-none;
+    text-decoration-thickness: 1px;
+  }
+
+  .text-link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .text-link:focus-visible {
+    @apply ring-3 ring-ring/50;
+  }
+}

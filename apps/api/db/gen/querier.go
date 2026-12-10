@@ -12,11 +12,49 @@ import (
 )
 
 type Querier interface {
+	// Aceita o passo só se for maior que o último usado (anti-repetição, atômico).
+	ConsumeTOTPStep(ctx context.Context, arg ConsumeTOTPStepParams) (int64, error)
+	CountActiveSuperAdmins(ctx context.Context) (int64, error)
+	CountUnusedRecoveryCodes(ctx context.Context, userID uuid.UUID) (int64, error)
+	// ----------------------------------------------------------------- sessões
+	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
+	// ---------------------------------------------------------------- usuários
+	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	// ------------------------------------------------- convites e redefinições
+	CreateUserToken(ctx context.Context, arg CreateUserTokenParams) (UserToken, error)
+	// ------------------------------------------------- códigos de recuperação
+	DeleteRecoveryCodes(ctx context.Context, userID uuid.UUID) error
+	DisableTOTP(ctx context.Context, id uuid.UUID) error
+	EnableTOTP(ctx context.Context, arg EnableTOTPParams) error
 	GetContactMessage(ctx context.Context, id uuid.UUID) (ContactMessage, error)
+	GetSessionByTokenHash(ctx context.Context, tokenHash []byte) (Session, error)
+	GetUserByEmail(ctx context.Context, email string) (User, error)
+	GetUserByEmailForUpdate(ctx context.Context, email string) (User, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserTokenForUpdate(ctx context.Context, arg GetUserTokenForUpdateParams) (UserToken, error)
 	InsertContactMessage(ctx context.Context, arg InsertContactMessageParams) (InsertContactMessageRow, error)
+	InsertRecoveryCode(ctx context.Context, arg InsertRecoveryCodeParams) error
+	// Um pedido novo cancela os anteriores do mesmo tipo.
+	InvalidateUserTokens(ctx context.Context, arg InvalidateUserTokensParams) error
+	ListActiveSessions(ctx context.Context, arg ListActiveSessionsParams) ([]Session, error)
+	LockUserUntil(ctx context.Context, arg LockUserUntilParams) error
 	MarkContactMessageNotified(ctx context.Context, id uuid.UUID) error
+	RegisterLoginFailure(ctx context.Context, id uuid.UUID) (int32, error)
+	RegisterLoginSuccess(ctx context.Context, arg RegisterLoginSuccessParams) error
+	RevokeOtherUserSessions(ctx context.Context, arg RevokeOtherUserSessionsParams) error
+	RevokeSession(ctx context.Context, arg RevokeSessionParams) (int64, error)
+	RevokeUserSessions(ctx context.Context, arg RevokeUserSessionsParams) error
 	// Hora do servidor do banco (UTC). Usada pelo GET /v1/status e pelos testes de integração.
 	ServerTime(ctx context.Context) (time.Time, error)
+	SetPendingTOTP(ctx context.Context, arg SetPendingTOTPParams) error
+	// Define a senha (convite, redefinição ou troca): ativa a conta e zera as falhas.
+	SetUserPassword(ctx context.Context, arg SetUserPasswordParams) error
+	TouchSession(ctx context.Context, arg TouchSessionParams) error
+	UnrestrictSession(ctx context.Context, id uuid.UUID) error
+	// Re-hash transparente quando os parâmetros do Argon2id mudam.
+	UpdatePasswordHash(ctx context.Context, arg UpdatePasswordHashParams) error
+	UseRecoveryCode(ctx context.Context, arg UseRecoveryCodeParams) (int64, error)
+	UseUserToken(ctx context.Context, arg UseUserTokenParams) error
 }
 
 var _ Querier = (*Queries)(nil)

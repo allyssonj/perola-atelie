@@ -23,6 +23,13 @@ tags:
     description: Sondas e estado do serviço.
   - name: Contato
     description: Formulário de contato da landing.
+  - name: Autenticação
+    description: |
+      Login, sessão, senha e 2FA da equipe. As operações que exigem sessão
+      declaram `SessionToken` (o app Next guarda o token em cookie HttpOnly e o
+      repassa em `Authorization: Bearer`). Uma sessão **restrita** (2FA exigido e
+      ainda não configurado) só acessa as operações marcadas com
+      `x-allow-restricted`.
 
 paths:
   /healthz:
@@ -119,6 +126,388 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/auth/login:
+    post:
+      operationId: login
+      tags: [Autenticação]
+      summary: Entra com e-mail e senha
+      description: |
+        A resposta é a mesma para e-mail inexistente, senha errada, conta
+        inativa ou bloqueada temporariamente (401). Limites por IP e por e-mail
+        (429). Depois de falhas seguidas a conta fica bloqueada por um tempo
+        crescente (nunca para sempre).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Credenciais aceitas; veja `status` para o próximo passo.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/login/2fa:
+    post:
+      operationId: loginTwoFactor
+      tags: [Autenticação]
+      summary: Segunda etapa do login (código TOTP ou de recuperação)
+      description: |
+        Usa o `challengeId` devolvido pelo login (vale 5 minutos e 5 tentativas).
+        Um código de recuperação vale uma única vez.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginTwoFactorInput"
+      responses:
+        "200":
+          description: Sessão criada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      tags: [Autenticação]
+      summary: Encerra a sessão atual
+      security:
+        - InternalToken: []
+          SessionToken: []
+      x-allow-restricted: true
+      responses:
+        "204":
+          description: Sessão encerrada.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/me:
+    get:
+      operationId: getMe
+      tags: [Autenticação]
+      summary: Usuário e sessão atuais
+      security:
+        - InternalToken: []
+          SessionToken: []
+      x-allow-restricted: true
+      responses:
+        "200":
+          description: Usuário autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      tags: [Autenticação]
+      summary: Pede o link de redefinição de senha
+      description: |
+        Responde sempre 202, exista o e-mail ou não. Se existir uma conta ativa,
+        o link (válido por 30 minutos, uso único) é enviado por e-mail.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordInput"
+      responses:
+        "202":
+          description: Pedido recebido.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/password/reset:
+    post:
+      operationId: resetPassword
+      tags: [Autenticação]
+      summary: Redefine a senha com o token do e-mail
+      description: |
+        Revoga todas as sessões do usuário e avisa por e-mail. **Não** desliga o
+        2FA.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordInput"
+      responses:
+        "204":
+          description: Senha redefinida.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/invite/accept:
+    post:
+      operationId: acceptInvite
+      tags: [Autenticação]
+      summary: Define a senha do convite (72 h)
+      description: Ativa a conta. O login é um passo separado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordInput"
+      responses:
+        "204":
+          description: Conta ativada.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/me/password:
+    put:
+      operationId: changePassword
+      tags: [Autenticação]
+      summary: Troca a própria senha
+      description: Pede a senha atual. Revoga as outras sessões e avisa por e-mail.
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordInput"
+      responses:
+        "204":
+          description: Senha trocada.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/me/2fa/setup:
+    post:
+      operationId: setupTwoFactor
+      tags: [Autenticação]
+      summary: Começa a configurar o 2FA
+      description: |
+        Gera um segredo novo (ainda inativo) e o QR Code. O 2FA só vale depois de
+        `confirm`. Chamar de novo troca o segredo pendente.
+      security:
+        - InternalToken: []
+          SessionToken: []
+      x-allow-restricted: true
+      responses:
+        "200":
+          description: Segredo e QR Code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorSetup"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/me/2fa/confirm:
+    post:
+      operationId: confirmTwoFactor
+      tags: [Autenticação]
+      summary: Confirma o 2FA com um código e recebe os códigos de recuperação
+      description: |
+        Liga o 2FA e devolve 10 códigos de recuperação, **mostrados uma única
+        vez**. Libera a sessão restrita.
+      security:
+        - InternalToken: []
+          SessionToken: []
+      x-allow-restricted: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeInput"
+      responses:
+        "200":
+          description: 2FA ligado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/me/2fa/disable:
+    post:
+      operationId: disableTwoFactor
+      tags: [Autenticação]
+      summary: Desliga o 2FA
+      description: |
+        Pede a senha e um código. Recusado (409) quando o 2FA é obrigatório para
+        o usuário (super admin).
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorReauthInput"
+      responses:
+        "204":
+          description: 2FA desligado.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/me/2fa/recovery-codes:
+    post:
+      operationId: regenerateRecoveryCodes
+      tags: [Autenticação]
+      summary: Gera novos códigos de recuperação
+      description: Pede a senha e um código. Os códigos antigos deixam de valer.
+      security:
+        - InternalToken: []
+          SessionToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorReauthInput"
+      responses:
+        "200":
+          description: Novos códigos.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/me/sessions:
+    get:
+      operationId: listMySessions
+      tags: [Autenticação]
+      summary: Sessões abertas do usuário
+      security:
+        - InternalToken: []
+          SessionToken: []
+      responses:
+        "200":
+          description: Sessões ativas, a mais recente primeiro.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/auth/me/sessions/{id}:
+    delete:
+      operationId: revokeMySession
+      tags: [Autenticação]
+      summary: Encerra uma das sessões do usuário
+      security:
+        - InternalToken: []
+          SessionToken: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Sessão encerrada.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
     InternalToken:
@@ -128,6 +517,13 @@ components:
       description: |
         Segredo compartilhado entre os servidores do Next e a API. Com ele válido,
         a API confia em `X-Forwarded-For` (último IP da lista) e em `X-Request-ID`.
+    SessionToken:
+      type: http
+      scheme: bearer
+      description: |
+        Token de sessão (32 bytes aleatórios, base64url) devolvido pelo login. O
+        app Next o guarda em cookie `HttpOnly` e o repassa aqui, **junto** com
+        `X-Internal-Token`. No banco fica só o SHA-256.
 
   schemas:
     Health:
@@ -235,6 +631,217 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    LoginInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          example: maria@perolaatelie.com.br
+        password:
+          type: string
+          maxLength: 256
+          format: password
+
+    LoginResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [authenticated, two_factor_required, two_factor_setup_required]
+          x-enum-varnames: [LoginStatusAuthenticated, LoginStatusTwoFactorRequired, LoginStatusTwoFactorSetupRequired]
+          description: |
+            - `authenticated`: sessão criada.
+            - `two_factor_required`: falta o código (use `challengeId` em `/v1/auth/login/2fa`).
+            - `two_factor_setup_required`: sessão **restrita** criada; o usuário só
+              consegue configurar o 2FA.
+        session:
+          $ref: "#/components/schemas/SessionGrant"
+        challengeId:
+          type: string
+          description: Presente em `two_factor_required`.
+        user:
+          $ref: "#/components/schemas/AuthUser"
+
+    SessionGrant:
+      type: object
+      required: [token, expiresAt]
+      properties:
+        token:
+          type: string
+          description: Token opaco. Aparece só nesta resposta.
+        expiresAt:
+          type: string
+          format: date-time
+          description: Fim absoluto da sessão (7 dias).
+
+    LoginTwoFactorInput:
+      type: object
+      required: [challengeId, code]
+      properties:
+        challengeId:
+          type: string
+          maxLength: 128
+        code:
+          type: string
+          maxLength: 32
+          description: Código de 6 dígitos do aplicativo ou código de recuperação.
+
+    AuthUser:
+      type: object
+      required: [id, name, email, isSuperAdmin, twoFactorEnabled, twoFactorRequired]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        isSuperAdmin:
+          type: boolean
+        twoFactorEnabled:
+          type: boolean
+        twoFactorRequired:
+          type: boolean
+          description: O 2FA é obrigatório para este usuário.
+
+    SessionInfo:
+      type: object
+      required: [id, expiresAt, restricted]
+      properties:
+        id:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time
+        restricted:
+          type: boolean
+          description: Sessão que só pode configurar o 2FA.
+
+    Me:
+      type: object
+      required: [user, session]
+      properties:
+        user:
+          $ref: "#/components/schemas/AuthUser"
+        session:
+          $ref: "#/components/schemas/SessionInfo"
+
+    ForgotPasswordInput:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          maxLength: 254
+
+    ResetPasswordInput:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+          maxLength: 128
+        password:
+          type: string
+          maxLength: 256
+          format: password
+          description: 12 a 128 caracteres, fora da lista de senhas comuns.
+
+    ChangePasswordInput:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword:
+          type: string
+          maxLength: 256
+          format: password
+        newPassword:
+          type: string
+          maxLength: 256
+          format: password
+
+    TwoFactorSetup:
+      type: object
+      required: [secret, otpauthUrl, qrCodeDataUrl]
+      properties:
+        secret:
+          type: string
+          description: Segredo em base32, para digitar à mão.
+        otpauthUrl:
+          type: string
+        qrCodeDataUrl:
+          type: string
+          description: QR Code em PNG (`data:image/png;base64,...`).
+
+    TwoFactorCodeInput:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          maxLength: 32
+
+    TwoFactorReauthInput:
+      type: object
+      required: [password, code]
+      properties:
+        password:
+          type: string
+          maxLength: 256
+          format: password
+        code:
+          type: string
+          maxLength: 32
+
+    RecoveryCodes:
+      type: object
+      required: [recoveryCodes]
+      properties:
+        recoveryCodes:
+          type: array
+          items:
+            type: string
+          description: 10 códigos de uso único. Mostrados só uma vez.
+
+    SessionSummary:
+      type: object
+      required: [id, createdAt, lastSeenAt, expiresAt, current]
+      properties:
+        id:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        ip:
+          type: string
+          nullable: true
+        userAgent:
+          type: string
+          nullable: true
+        current:
+          type: boolean
+
+    SessionList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/SessionSummary"
 
     FieldError:
       type: object

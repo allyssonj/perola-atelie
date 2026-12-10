@@ -16,6 +16,7 @@ const (
 	requestIDKey ctxKey = iota
 	clientIPKey
 	trustedKey
+	userAgentKey
 )
 
 // RequestIDMiddleware garante um request_id em toda requisição. Aproveita o que

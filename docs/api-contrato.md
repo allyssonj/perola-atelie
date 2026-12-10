@@ -100,3 +100,41 @@ Regras do servidor (o front só ajuda; a API não confia nele):
 
 Comportamento do site: qualquer resposta diferente de `201`, timeout de 8 s ou
 API fora do ar faz o site oferecer o WhatsApp com a mensagem pronta.
+
+## Autenticação do painel (`/v1/auth/*`)
+
+Quem chama é o servidor do `apps/admin`, nunca o navegador. Contrato oficial:
+`apps/api/api/openapi.yaml` (tag "Autenticação"). Toda rota exige
+`X-Internal-Token`; as que dependem de usuário exigem também
+`Authorization: Bearer <token da sessão>`. O admin repassa `X-Forwarded-For`
+(IP do navegador) e `X-Client-User-Agent` (aparece em "sessões abertas"); a API
+só confia nesses dois cabeçalhos quando o token interno é válido.
+
+| Operação | Rota | Sessão | Resposta |
+| -------- | ---- | ------ | -------- |
+| `login` | `POST /v1/auth/login` | não | `200` `LoginResult`; `401` genérico (senha errada, e-mail inexistente, conta inativa ou bloqueada); `429` |
+| `loginTwoFactor` | `POST /v1/auth/login/2fa` | não | `200` `LoginResult`; `401` (código errado, desafio expirado ou esgotado) |
+| `logout` | `POST /v1/auth/logout` | sim (também restrita) | `204` |
+| `getMe` | `GET /v1/auth/me` | sim (também restrita) | `200` `{ user, session }` |
+| `forgotPassword` | `POST /v1/auth/password/forgot` | não | `202` sempre (não revela se o e-mail existe); `429` |
+| `resetPassword` | `POST /v1/auth/password/reset` | não | `204`; `422` token inválido/vencido ou senha fora da política |
+| `acceptInvite` | `POST /v1/auth/invite/accept` | não | `204`; `422` igual à redefinição |
+| `changePassword` | `PUT /v1/auth/me/password` | sim | `204`; `422` (`currentPassword` errada, senha fraca) |
+| `setupTwoFactor` | `POST /v1/auth/me/2fa/setup` | sim (também restrita) | `200` segredo, `otpauth://` e QR em PNG (data URL); `409` se já ligado |
+| `confirmTwoFactor` | `POST /v1/auth/me/2fa/confirm` | sim (também restrita) | `200` `{ recoveryCodes[10] }` (aparecem só agora) |
+| `disableTwoFactor` | `POST /v1/auth/me/2fa/disable` | sim | `204`; `409` se for obrigatório |
+| `regenerateRecoveryCodes` | `POST /v1/auth/me/2fa/recovery-codes` | sim | `200` novos códigos (os antigos caem) |
+| `listMySessions` | `GET /v1/auth/me/sessions` | sim | `200` `{ data[] }` com `current` |
+| `revokeMySession` | `DELETE /v1/auth/me/sessions/{id}` | sim | `204`; `404` se não for do usuário |
+
+`LoginResult.status`:
+
+- `authenticated`: `session.token` já vale (guarde no cookie HttpOnly);
+- `two_factor_required`: devolve `challengeId` (5 min, 5 tentativas); envie o
+  código do app ou de recuperação em `login/2fa`;
+- `two_factor_setup_required`: sessão **restrita** — só `me`, `logout`,
+  `2fa/setup` e `2fa/confirm` funcionam (as demais respondem `403`).
+
+Sessão ausente, inválida, expirada ou revogada: `401` `problem+json`.
+Erros de senha trazem `errors[].code` (`password_too_short`, `password_too_long`,
+`password_common`, `password_personal`, `password_pattern`, `incorrect_password`).

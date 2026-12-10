@@ -14,7 +14,13 @@ import (
 const (
 	HeaderInternalToken = "X-Internal-Token"
 	HeaderForwardedFor  = "X-Forwarded-For"
+	// HeaderClientUserAgent leva o User-Agent do navegador da pessoa (o da
+	// chamada em si é o do servidor do Next). Só vale com o token interno válido.
+	HeaderClientUserAgent = "X-Client-User-Agent"
 )
+
+// maxUserAgentLength limita o que guardamos do navegador.
+const maxUserAgentLength = 512
 
 // TrustedProxy identifica se a chamada vem de um servidor do Next (o segredo
 // X-Internal-Token confere, em tempo constante) e define o IP do cliente:
@@ -39,8 +45,17 @@ func TrustedProxy(token string) func(http.Handler) http.Handler {
 				}
 			}
 
+			userAgent := ""
+			if trusted {
+				userAgent = r.Header.Get(HeaderClientUserAgent)
+				if len(userAgent) > maxUserAgentLength {
+					userAgent = userAgent[:maxUserAgentLength]
+				}
+			}
+
 			ctx := context.WithValue(r.Context(), trustedKey, trusted)
 			ctx = context.WithValue(ctx, clientIPKey, ip)
+			ctx = context.WithValue(ctx, userAgentKey, userAgent)
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
@@ -72,6 +87,12 @@ func IsTrusted(ctx context.Context) bool {
 func ClientIP(ctx context.Context) string {
 	ip, _ := ctx.Value(clientIPKey).(string)
 	return ip
+}
+
+// UserAgent devolve o navegador da pessoa, informado pelo servidor do Next (vazio se desconhecido).
+func UserAgent(ctx context.Context) string {
+	ua, _ := ctx.Value(userAgentKey).(string)
+	return ua
 }
 
 func tokenMatches(want [sha256.Size]byte, got string) bool {

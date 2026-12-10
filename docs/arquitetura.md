@@ -65,9 +65,13 @@ Mailpit) estão em [`compose.yaml`](../compose.yaml), na raiz: `make up`.
 ## Como o front conversa com o backend
 
 ```
-navegador ──► Next.js (apps/web) ──► API Go (apps/api) ──► PostgreSQL / Valkey
+navegador ──► Next.js (apps/web)   ──► API Go (apps/api) ──► PostgreSQL / Valkey
                  │
                  └─ sem API_URL: catálogo local + formulário cai para o WhatsApp
+
+navegador ──► Next.js (apps/admin) ──► API Go (apps/api)
+                 └─ cookie de sessão HttpOnly (__Host-pa_session); o token vai
+                    à API em Authorization: Bearer + X-Internal-Token
 ```
 
 - O navegador **nunca** chama a API Go diretamente: produtos são buscados no

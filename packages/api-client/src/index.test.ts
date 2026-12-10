@@ -25,6 +25,7 @@ describe("createApiClient", () => {
       baseUrl: "http://api.internal:8080/",
       internalToken: "segredo",
       clientIp: "203.0.113.9",
+      userAgent: "Mozilla/5.0 (X11; Linux)",
       requestId: "req-1",
       fetch,
     });
@@ -37,6 +38,9 @@ describe("createApiClient", () => {
     expect(calls[0].url).toBe("http://api.internal:8080/v1/status");
     expect(calls[0].headers.get("X-Internal-Token")).toBe("segredo");
     expect(calls[0].headers.get("X-Forwarded-For")).toBe("203.0.113.9");
+    expect(calls[0].headers.get("X-Client-User-Agent")).toBe(
+      "Mozilla/5.0 (X11; Linux)",
+    );
     expect(calls[0].headers.get("X-Request-ID")).toBe("req-1");
   });
 

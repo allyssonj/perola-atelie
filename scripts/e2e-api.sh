@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Integração site <-> API real: sobe a API (já migrada), roda os testes do Playwright
-# em apps/web/e2e-integration e derruba a API no fim.
+# Integração site e painel <-> API real: sobe a API (já migrada), semeia um super
+# admin de teste, roda os testes do Playwright de apps/web e de apps/admin
+# (e2e-integration) e derruba a API no fim.
 #
 # Pré-requisitos: `make up` (PostgreSQL, Valkey e Mailpit) e `pnpm install`.
 # A API usa apps/api/.env quando existir; no CI as variáveis vêm do ambiente.
@@ -38,6 +39,15 @@ trap 'cleanup; rm -f "$root/.api-e2e.bin"' EXIT
 echo "==> migrando o banco"
 "$root/.api-e2e.bin" migrate up
 
+# Super admin único por execução: o fluxo do painel parte do convite por e-mail.
+stamp="$(date +%s)-$RANDOM"
+export E2E_ADMIN_EMAIL="e2e-${stamp}@exemplo.test"
+export E2E_ADMIN_NAME="Pessoa de Teste"
+
+echo "==> semeando o super admin de teste ($E2E_ADMIN_EMAIL)"
+SEED_SUPER_ADMIN_NAME="$E2E_ADMIN_NAME" SEED_SUPER_ADMIN_EMAIL="$E2E_ADMIN_EMAIL" \
+  "$root/.api-e2e.bin" seed >/dev/null
+
 echo "==> subindo a API em $HTTP_ADDR (log: $log)"
 "$root/.api-e2e.bin" serve >"$log" 2>&1 &
 api_pid=$!
@@ -60,9 +70,14 @@ if [[ -z "${ready:-}" ]]; then
   exit 1
 fi
 
-echo "==> rodando os testes de integração"
-if ! pnpm --filter @perola-atelie/web test:integration "$@"; then
+fail() {
   echo "---- log da API ----" >&2
   cat "$log" >&2
   exit 1
-fi
+}
+
+echo "==> testes de integração do site"
+pnpm --filter @perola-atelie/web test:integration "$@" || fail
+
+echo "==> testes de integração do painel"
+pnpm --filter @perola-atelie/admin test:integration "$@" || fail

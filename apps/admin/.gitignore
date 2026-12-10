@@ -1,0 +1,13 @@
+# Next.js
+/.next/
+/out/
+next-env.d.ts
+
+# Testes
+/test-results/
+/playwright-report/
+
+# Ambiente local
+.env
+.env.*
+!.env.example

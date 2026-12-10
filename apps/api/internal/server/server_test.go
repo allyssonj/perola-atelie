@@ -37,6 +37,10 @@ func requiredVars(t *testing.T, mail testenv.MailpitInfo) map[string]string {
 	return map[string]string{
 		"INTERNAL_TOKEN":    token,
 		"IP_HASH_SECRET":    "dev-ip-hash-secret-0123456789abcdef0123",
+		"ENCRYPTION_KEY":    config.ExampleEncryptionKey,
+		"ADMIN_URL":         "http://localhost:3200",
+		"ARGON2_MEMORY_KIB": "8192",
+		"ARGON2_TIME":       "1",
 		"SMTP_HOST":         mail.Host,
 		"SMTP_PORT":         strconv.Itoa(mail.SMTPPort),
 		"SMTP_TLS":          "none",
@@ -134,6 +138,7 @@ func TestRun_endToEnd(t *testing.T) {
 	}
 
 	checkContactFlow(t, base, mail)
+	checkAuthWiring(t, base)
 
 	// Desligamento gracioso.
 	stop()
@@ -148,6 +153,45 @@ func TestRun_endToEnd(t *testing.T) {
 	if conn, err := net.DialTimeout("tcp", cfg.HTTPAddr, 200*time.Millisecond); err == nil {
 		_ = conn.Close()
 		t.Error("a porta continua aberta depois do desligamento")
+	}
+}
+
+// A autenticação está montada de ponta a ponta: sem token interno 401, rota de
+// sessão sem sessão 401, login com credenciais desconhecidas 401 genérico.
+func checkAuthWiring(t *testing.T, base string) {
+	t.Helper()
+
+	do := func(method, path, body string, headers map[string]string) int {
+		req, err := http.NewRequestWithContext(t.Context(), method, base+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	internal := map[string]string{"X-Internal-Token": token, "X-Forwarded-For": "198.51.100.88"}
+	const login = `{"email":"ninguem@exemplo.com","password":"qualquer-senha-123"}`
+
+	if code := do(http.MethodPost, "/v1/auth/login", login, nil); code != http.StatusUnauthorized {
+		t.Errorf("login sem token interno = %d", code)
+	}
+	if code := do(http.MethodPost, "/v1/auth/login", login, internal); code != http.StatusUnauthorized {
+		t.Errorf("login desconhecido = %d", code)
+	}
+	if code := do(http.MethodGet, "/v1/auth/me", "", internal); code != http.StatusUnauthorized {
+		t.Errorf("me sem sessão = %d", code)
+	}
+	withBadSession := map[string]string{"X-Internal-Token": token, "Authorization": "Bearer nao-existe"}
+	if code := do(http.MethodGet, "/v1/auth/me", "", withBadSession); code != http.StatusUnauthorized {
+		t.Errorf("me com sessão inválida = %d", code)
 	}
 }
 

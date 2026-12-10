@@ -38,8 +38,12 @@ dev: $(API_ENV) migrate ## Migra o banco e sobe a API em http://localhost:8080
 	$(LOAD_ENV) cd $(API) && go run ./cmd/api serve
 
 .PHONY: seed
-seed: ## (Fase 3) Cria o super admin e a role admin
-	@echo "O seed do super admin entra na Fase 3 (ver docs/plano-backend-admin.md)." && exit 1
+seed: $(API_ENV) ## Cria o super admin (SEED_SUPER_ADMIN_NAME/EMAIL) e mostra o link de convite
+	$(LOAD_ENV) cd $(API) && go run ./cmd/api seed
+
+.PHONY: dev-admin
+dev-admin: ## Sobe o painel em http://localhost:3200 (a API precisa estar no ar: make dev)
+	pnpm --filter @perola-atelie/admin dev
 
 .PHONY: gen
 gen: ## Regenera o código: sqlc, OpenAPI (Go) e cliente TypeScript
@@ -59,7 +63,7 @@ test: ## Testes de unidade e de integração (os de Go precisam do Docker)
 	pnpm test
 
 .PHONY: e2e-api
-e2e-api: $(API_ENV) ## Integração site <-> API real (precisa de `make up`; sobe e derruba a API sozinho)
+e2e-api: $(API_ENV) ## Integração site e painel <-> API real (precisa de `make up`; sobe e derruba a API sozinho)
 	./scripts/e2e-api.sh
 
 .PHONY: check

@@ -27,6 +27,9 @@ Comandos:
   serve                 sobe o servidor HTTP
   migrate [up|down|status]
                         aplica (padrão), desfaz a última ou lista as migrações
+  seed                  cria o super admin (SEED_SUPER_ADMIN_NAME/EMAIL) como convite pendente
+  admin reset-access <e-mail>
+                        saída de emergência: desliga o 2FA, encerra sessões e imprime um link de nova senha
   healthcheck           consulta /healthz do próprio servidor (usado pelo Docker)
   version               mostra a versão
 `
@@ -50,6 +53,10 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		err = serve(ctx)
 	case "migrate":
 		err = migrate(ctx, args[1:], stdout)
+	case "seed":
+		err = seed(ctx, stdout)
+	case "admin":
+		err = adminCommand(ctx, args[1:], stdout)
 	case "healthcheck":
 		err = healthcheck(ctx)
 	case "version":

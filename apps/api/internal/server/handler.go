@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	apigen "github.com/allyssonj/perola-atelie/apps/api/api/gen"
+	"github.com/allyssonj/perola-atelie/apps/api/internal/auth"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/contact"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/platform/httpx"
 	"github.com/allyssonj/perola-atelie/apps/api/internal/system"
@@ -21,7 +22,17 @@ const MaxBodyBytes = 1 << 20
 // contrato fique sem implementação.
 type API struct {
 	*system.Handler
+	// authAPI traz as operações de /v1/auth/... (login, sessão, senha, 2FA).
+	// O alias existe porque dois campos embutidos chamados Handler colidiriam.
+	*authAPI
 	Contacts *contact.Handler
+}
+
+type authAPI = auth.Handler
+
+// NewAPI junta os módulos. Qualquer um pode ser nil em testes que não chegam a chamá-lo.
+func NewAPI(sys *system.Handler, authHandler *auth.Handler, contacts *contact.Handler) API {
+	return API{Handler: sys, authAPI: authHandler, Contacts: contacts}
 }
 
 // CreateContactMessage delega ao módulo de contato.
@@ -36,6 +47,9 @@ type HandlerOptions struct {
 	Logger        *slog.Logger
 	InternalToken string
 	API           apigen.StrictServerInterface
+	// Middlewares rodam por operação, dentro do roteador (r.Pattern já está definido).
+	// É onde entra a autenticação por sessão.
+	Middlewares []apigen.MiddlewareFunc
 }
 
 // NewHandler monta o roteador. Ordem dos middlewares, de fora para dentro:
@@ -64,7 +78,8 @@ func NewHandler(opts HandlerOptions) (http.Handler, error) {
 			},
 		}),
 		apigen.StdHTTPServerOptions{
-			BaseRouter: mux,
+			BaseRouter:  mux,
+			Middlewares: opts.Middlewares,
 			ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 				httpx.Fail(w, r, http.StatusBadRequest, requestErrorDetail(err))
 			},
