@@ -140,7 +140,9 @@ func TestRun_endToEnd(t *testing.T) {
 	checkContactFlow(t, base, mail)
 	checkAuthWiring(t, base)
 
-	// Desligamento gracioso.
+	// Desligamento gracioso. O cliente pode ter aberto uma conexão reserva sem uso, que o
+	// Shutdown só considera ociosa após 5 s (o mesmo SHUTDOWN_TIMEOUT daqui).
+	http.DefaultClient.CloseIdleConnections()
 	stop()
 	select {
 	case err := <-done:
