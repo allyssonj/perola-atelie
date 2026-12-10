@@ -7,7 +7,7 @@ conferidas em 09/12/2026.
 Sumário:
 
 1. [Escopo](#1-escopo)
-2. [Decisões para confirmar](#2-decisões-para-confirmar)
+2. [Decisões](#2-decisões)
 3. [Pontos de atenção](#3-pontos-de-atenção)
 4. [Arquitetura](#4-arquitetura)
 5. [Stack do backend](#5-stack-do-backend)
@@ -51,24 +51,34 @@ NFC-e, frete, área do cliente.
 
 ---
 
-## 2. Decisões para confirmar
+## 2. Decisões
 
-Cada linha já tem uma recomendação. Se nada for dito, a implementação segue a
+### Decididas (10/12/2026)
+
+| Decisão | Definido | Consequência |
+| ------- | -------- | ------------ |
+| Onde fica o painel | App Next.js separado, `apps/admin` | A landing segue estática e indexável; o painel é dinâmico, autenticado e `noindex`. Tokens e componentes base vão para `packages/ui`. |
+| E-mail transacional | SMTP, atrás da interface `Mailer` | Mailpit em desenvolvimento. Em produção bastam as credenciais SMTP e os registros SPF, DKIM e DMARC do domínio remetente. |
+| Fotos dos produtos | Cloudflare R2 | Ver [Arquivos no R2](#arquivos-no-r2). |
+| 2FA | Obrigatório para o super admin; nas demais roles, ligado pelo campo `require2fa` da role | Quem tem 2FA exigido e ainda não configurou só consegue configurar. |
+| Atributos e estoque | Produto com **variações** (ex.: Rosa/15 cm), estoque por variação | Produto sem variação tem uma variação padrão, escondida na tela. |
+| Insumos (barbante, xícara) | Cadastrados como produto **não publicado** | Reaproveita estoque e fornecedores. |
+| Kit (sousplat + xícara) | Produto próprio, com estoque próprio | Composição que baixa o estoque dos itens fica para depois. |
+
+### Ainda abertas
+
+Cada linha tem uma recomendação. Se nada for dito, a implementação segue a
 coluna "Recomendado".
 
-| #  | Decisão | Recomendado | Alternativa | Por quê |
-| -- | ------- | ----------- | ----------- | ------- |
-| 1  | Onde fica o painel | App Next.js separado, `apps/admin` | Rotas `/admin` dentro do `apps/web` | A landing é estática, pública e indexável; o painel é dinâmico, autenticado e `noindex`. Separar isola deploy, cabeçalhos de segurança e bundle. Custo: extrair tokens/componentes para `packages/ui`. |
-| 2  | E-mail transacional | Interface `Mailer` via SMTP; Mailpit em desenvolvimento | SDK de um provedor específico | "Esqueci minha senha" e convite **dependem** de e-mail. Falta escolher o provedor de produção (é serviço externo, possivelmente pago). |
-| 3  | Fotos dos produtos | Armazenamento compatível com S3 | Disco do servidor | S3 sobrevive a troca de servidor e serve por CDN. Disco é mais simples, mas prende o deploy a uma máquina. |
-| 4  | Hospedagem | Uma VPS com Docker Compose + Caddy (TLS), backup diário do banco | PaaS gerenciado | Menor custo fixo. Precisa de alguém da equipe cuidando de atualização e backup. |
-| 5  | 2FA obrigatório | Obrigatório para o super admin; nas demais roles, ligado por um campo da role (`require2fa`) | Opcional para todos | Conta que gerencia tudo não pode depender só de senha. |
-| 6  | Atributos e estoque | Produto com **variações** (ex.: Rosa/15 cm), estoque por variação | Atributos só descritivos, estoque por produto | Estoque por cor é o caso real do ateliê. Produto sem variação continua simples (uma variação padrão, escondida na tela). |
-| 7  | Insumos (barbante, xícara) | Cadastrados como produto **não publicado** | Módulo separado de insumos | Reaproveita estoque e fornecedores sem criar outro cadastro. |
-| 8  | Kit (sousplat + xícara) | Produto próprio, com estoque próprio | Kit como composição que baixa o estoque dos itens | Composição é um módulo à parte; fica para depois. |
-| 9  | Roles por usuário | Várias (N:N); permissões efetivas = união | Uma role por usuário | Evita criar role nova para cada combinação. |
-| 10 | Saídas por venda | Lançadas manualmente (motivo "venda") | Esperar o módulo de pedidos | Não há pedidos neste escopo. |
-| 11 | Domínios | `painel.<domínio>` para o painel; API sem endereço público | API pública em `api.<domínio>` | Só os servidores do Next falam com a API; menos superfície de ataque. |
+| Decisão | Recomendado | Alternativa | Por quê |
+| ------- | ----------- | ----------- | ------- |
+| Hospedagem | Uma VPS com Docker Compose + Caddy (TLS), backup diário do banco | PaaS gerenciado | Menor custo fixo. Precisa de alguém da equipe cuidando de atualização e backup. |
+| Roles por usuário | Várias (N:N); permissões efetivas = união | Uma role por usuário | Evita criar role nova para cada combinação. |
+| Saídas por venda | Lançadas manualmente (motivo "venda") | Esperar o módulo de pedidos | Não há pedidos neste escopo. |
+| Domínios | `painel.<domínio>` para o painel, `midia.<domínio>` para as fotos; API sem endereço público | API pública em `api.<domínio>` | Só os servidores do Next falam com a API; menos superfície de ataque. |
+
+Só são necessárias na Fase 8 (produção): hospedagem, domínios, conta SMTP e
+conta/bucket do R2 de produção.
 
 ---
 
@@ -114,7 +124,7 @@ Coisas do pedido que precisam de ajuste para não virar problema:
                        └──────────────────┘  │  X-Internal-Token
                                              ├────────────────► ┌───────────────┐ ──► PostgreSQL 19
                        ┌──────────────────┐  │                  │ apps/api (Go) │ ──► Valkey 9
- equipe ─────────────► │ apps/admin (Next)│ ─┘                  └───────────────┘ ──► S3 / SMTP
+ equipe ─────────────► │ apps/admin (Next)│ ─┘                  └───────────────┘ ──► R2 / SMTP
                        │ painel           │
                        └──────────────────┘
 ```
@@ -142,7 +152,7 @@ perola-atelie/
 │   ├── ui/           tokens, componentes shadcn e enfeites compartilhados
 │   └── api-client/   tipos e cliente gerados do OpenAPI
 ├── docs/
-├── compose.yaml      postgres, valkey, mailpit, S3 local
+├── compose.yaml      postgres, valkey, mailpit
 ├── Makefile
 └── pnpm-workspace.yaml
 ```
@@ -164,7 +174,7 @@ perola-atelie/
 | Senhas | `golang.org/x/crypto/argon2` (Argon2id) | 0.61 | Formato PHC |
 | 2FA | `pquerna/otp` (TOTP, RFC 6238) | 1.5 | |
 | E-mail | `wneessen/go-mail` (SMTP) | 0.8 | Atrás da interface `Mailer` |
-| Arquivos | `aws-sdk-go-v2` (S3) | 1.49 | Atrás da interface `Storage` |
+| Arquivos | Cloudflare R2 pela API S3 (`aws-sdk-go-v2`) | 1.49 | Atrás da interface `Storage` |
 | Configuração | `caarlos0/env` | 11 | Variáveis de ambiente, validadas na partida |
 | Log | `log/slog` em JSON | stdlib | Com `request_id` e `user_id` |
 | Testes | `testing` + `testcontainers-go` | 0.45 | PostgreSQL e Valkey reais nos testes de integração |
@@ -214,7 +224,7 @@ apps/api/
 │   │   ├── httpx/             middlewares, problem+json, paginação
 │   │   ├── crypto/            argon2id, tokens, AES-GCM
 │   │   ├── mailer/            SMTP + modelos de e-mail
-│   │   ├── storage/           S3 / disco
+│   │   ├── storage/           R2 (API S3) e disco para testes
 │   │   ├── jobs/              river
 │   │   └── validate/          regras de campo, CPF/CNPJ, telefone
 │   ├── auth/                  login, sessão, 2FA, recuperação, convite
@@ -548,6 +558,24 @@ O catálogo vive no `openapi.yaml`: cada operação declara a permission exigida
 - `GET /v1/products` (público) com cache no Valkey; qualquer alteração limpa o
   cache e avisa a landing.
 
+### Arquivos no R2
+
+- O painel envia a foto para a API, que valida, regrava sem metadados e grava
+  no R2 pela API S3 (endpoint `https://<conta>.r2.cloudflarestorage.com`,
+  região `auto`). O navegador nunca recebe credencial do R2.
+- O bucket é **privado para escrita**; a leitura pública é por um domínio
+  próprio ligado ao bucket (`midia.<domínio>`), que fica em `MEDIA_PUBLIC_URL`.
+  O endereço `r2.dev` é só para teste: tem limite de requisições.
+- Token do R2 restrito a leitura e escrita de objetos **daquele bucket**.
+- Um bucket por ambiente (`perola-dev`, `perola-prod`). Testes automatizados
+  usam o driver de disco e não tocam no R2.
+- Chave do objeto com UUID (`produtos/<id-do-produto>/<uuid>.webp`): não dá
+  para adivinhar nem sobrescrever, e o arquivo pode ter cache longo.
+- Excluir a imagem no painel apaga o objeto por tarefa em segundo plano; uma
+  tarefa periódica remove objetos sem registro no banco.
+- Conferir na documentação do R2, na Fase 4, a configuração de checksum
+  exigida pela versão do `aws-sdk-go-v2`.
+
 ### Fornecedores
 
 - Razão social/nome, nome fantasia, CPF ou CNPJ com dígito verificador,
@@ -725,7 +753,6 @@ OpenAPI sem diferença), Biome, `tsc`, Vitest, Playwright.
 | `postgres` | `postgres:19-alpine` | Banco |
 | `valkey` | `valkey/valkey:9-alpine` | Cache, rate limit, desafios de 2FA |
 | `mailpit` | `axllent/mailpit` | Caixa de e-mail de desenvolvimento |
-| S3 local | a definir na Fase 4 (ex.: MinIO) | Armazenamento de fotos em desenvolvimento |
 
 `Makefile` na raiz: `make up`, `make dev`, `make migrate`, `make seed`,
 `make gen`, `make check`, `make test`.
@@ -738,7 +765,7 @@ OpenAPI sem diferença), Biome, `tsc`, Vitest, Playwright.
 | Banco e cache | `DATABASE_URL`, `VALKEY_URL` |
 | Segurança | `ENCRYPTION_KEY`, `ARGON2_MEMORY_KIB`, `ARGON2_TIME`, `ARGON2_PARALLELISM`, `SESSION_IDLE_TTL`, `SESSION_ABSOLUTE_TTL` |
 | E-mail | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `CONTACT_NOTIFY_TO` |
-| Arquivos | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `MEDIA_PUBLIC_URL` |
+| Arquivos | `STORAGE_DRIVER` (`r2` ou `disk`), `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `MEDIA_PUBLIC_URL` |
 | Integração | `ADMIN_URL`, `WEB_REVALIDATE_URL`, `WEB_REVALIDATE_TOKEN` |
 | Seed | `SEED_SUPER_ADMIN_NAME`, `SEED_SUPER_ADMIN_EMAIL` |
 
@@ -834,7 +861,8 @@ abre `/fornecedores/novo` e recebe 403 direto na API.
 - [ ] Migrações de atributos, produtos, variações e imagens
 - [ ] CRUD de atributos e opções
 - [ ] CRUD de produtos com grade de variações
-- [ ] Upload de imagens (`Storage`, regravação sem metadados)
+- [ ] Upload de imagens para o R2 (`Storage`, regravação sem metadados)
+- [ ] Domínio de mídia em `MEDIA_HOSTS` do `apps/web` e do `apps/admin`
 - [ ] `GET /v1/products` público com cache; aviso de revalidação para a landing
 - [ ] Rota `/api/revalidate` no `apps/web`
 
@@ -870,7 +898,8 @@ Pronto quando: cada role vê apenas os blocos dos módulos a que tem acesso.
 - [ ] Revisão de segurança (autenticação, autorização, cabeçalhos, uploads)
 - [ ] Tarefa de anonimização de mensagens
 - [ ] Imagens Docker, deploy, backup com restauração testada
-- [ ] Provedor de e-mail de produção e domínios
+- [ ] Conta SMTP de produção com SPF, DKIM e DMARC; bucket R2 de produção;
+      domínios
 - [ ] Documentação de operação (subir, migrar, restaurar, trocar segredos)
 - [ ] Voltar a usar branches e PR
 
